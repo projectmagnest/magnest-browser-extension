@@ -1,0 +1,166 @@
+# Root of the Magnest HTTP API. This file is the contract; Kotlin interfaces and the TypeScript client are
+# generated from it. Each context owns its own file (<context>/<context>.yaml), referenced from here.
+# Rules: api-spec/docs/api-conventions.md. Versioning and compatibility: api-spec/docs/versioning.md.
+openapi: 3.0.3
+info:
+  title: Magnest API
+  description: HTTP API of a Magnest server, used by the web app, the browser extension and the mobile apps.
+  version: 1.0.0
+servers:
+  - url: /
+tags:
+  - name: server
+    description: Information about the server itself. Owned by the setup context.
+  - name: setup
+    description: The setup page that creates the first admin. Owned by the setup context.
+  - name: auth
+    description: Signing in and out, sessions. Owned by the auth context.
+  - name: second-factor
+    description: The signed-in user's second factor and recovery codes. Owned by the auth context.
+  - name: password
+    description: Changing the signed-in user's password, and setting a new one with a reset link. Owned by the auth context.
+  - name: devices
+    description: Browsers, apps and extensions the user is signed in on. Owned by the auth context.
+  - name: join
+    description: Creating an account with an invitation link. Owned by the auth context.
+  - name: invitations
+    description: Invitation links made by admins. Owned by the users context.
+  - name: users
+    description: User management by admins (CORE-USER-4 to 10). Owned by the users context.
+  - name: profile
+    description: The signed-in user's own profile (CORE-USER-11). Owned by the users context.
+  - name: images
+    description: Saving images (CORE-IMG). Owned by the content context.
+  - name: library
+    description: The user's library and Unsorted (CORE-LIB, CORE-COL-8). Owned by the content context.
+  - name: collections
+    description: The user's collections (CORE-COL). Owned by the content context.
+  - name: items
+    description: One saved image, its files and details (CORE-ITEM). Owned by the content context.
+  - name: trash
+    description: The user's trash (CORE-TRASH). Owned by the content context.
+paths:
+  /api/v1/server/info:
+    $ref: './setup/setup.yaml#/paths/~1api~1v1~1server~1info'
+  /api/v1/setup:
+    $ref: './setup/setup.yaml#/paths/~1api~1v1~1setup'
+  /api/v1/auth/sign-in:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1sign-in'
+  /api/v1/auth/sign-in/second-factor:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1sign-in~1second-factor'
+  /api/v1/auth/sign-in/recovery-code:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1sign-in~1recovery-code'
+  /api/v1/auth/second-factor:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1second-factor'
+  /api/v1/auth/second-factor/setup:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1second-factor~1setup'
+  /api/v1/auth/second-factor/confirm:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1second-factor~1confirm'
+  /api/v1/auth/second-factor/turn-off:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1second-factor~1turn-off'
+  /api/v1/auth/second-factor/recovery-codes:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1second-factor~1recovery-codes'
+  /api/v1/auth/password:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1password'
+  /api/v1/auth/password-reset/check:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1password-reset~1check'
+  /api/v1/auth/password-reset:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1password-reset'
+  /api/v1/auth/join/check:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1join~1check'
+  /api/v1/auth/join:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1join'
+  /api/v1/auth/devices:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1devices'
+  /api/v1/auth/devices/{deviceId}:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1devices~1{deviceId}'
+  /api/v1/auth/devices/sign-out-others:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1devices~1sign-out-others'
+  /api/v1/auth/session:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1session'
+  /api/v1/auth/session/notices/{noticeId}/seen:
+    $ref: './auth/auth.yaml#/paths/~1api~1v1~1auth~1session~1notices~1{noticeId}~1seen'
+  /api/v1/admin/invitations:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1invitations'
+  /api/v1/admin/invitations/{invitationId}:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1invitations~1{invitationId}'
+  /api/v1/admin/users:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1users'
+  /api/v1/admin/users/counts:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1users~1counts'
+  /api/v1/admin/users/{userId}:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1users~1{userId}'
+  /api/v1/admin/users/{userId}/roles/admin:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1users~1{userId}~1roles~1admin'
+  /api/v1/admin/users/{userId}/disable:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1users~1{userId}~1disable'
+  /api/v1/admin/users/{userId}/enable:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1users~1{userId}~1enable'
+  /api/v1/admin/users/{userId}/reset-link:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1users~1{userId}~1reset-link'
+  /api/v1/admin/users/{userId}/second-factor/turn-off:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1users~1{userId}~1second-factor~1turn-off'
+  /api/v1/admin/users/{userId}/delete:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1users~1{userId}~1delete'
+  /api/v1/admin/users/{userId}/restore:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1users~1{userId}~1restore'
+  /api/v1/users/me/profile:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1users~1me~1profile'
+  /api/v1/users/me/image-save-mode:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1users~1me~1image-save-mode'
+  /api/v1/users/me/email:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1users~1me~1email'
+  /api/v1/images:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1images'
+  /api/v1/images/limits:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1images~1limits'
+  /api/v1/images/disk-space:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1images~1disk-space'
+  /api/v1/library/items:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1library~1items'
+  /api/v1/library/unsorted/items:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1library~1unsorted~1items'
+  /api/v1/library/counts:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1library~1counts'
+  /api/v1/collections:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections'
+  /api/v1/collections/{collectionId}:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}'
+  /api/v1/collections/{collectionId}/items:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1items'
+  /api/v1/collections/{collectionId}/items/removal:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1items~1removal'
+  /api/v1/items/{itemId}:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1items~1{itemId}'
+  /api/v1/items/{itemId}/details:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1items~1{itemId}~1details'
+  /api/v1/items/trash:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1items~1trash'
+  /api/v1/items/collection-count:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1items~1collection-count'
+  /api/v1/items/{itemId}/file:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1items~1{itemId}~1file'
+  /api/v1/items/{itemId}/preview/{size}:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1items~1{itemId}~1preview~1{size}'
+  /api/v1/items/{itemId}/download:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1items~1{itemId}~1download'
+  /api/v1/items/restore:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1items~1restore'
+  /api/v1/collections/{collectionId}/restore:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1restore'
+  /api/v1/trash:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1trash'
+  /api/v1/trash/items:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1trash~1items'
+  /api/v1/trash/collections:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1trash~1collections'
+  /api/v1/trash/items/{itemId}:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1trash~1items~1{itemId}'
+  /api/v1/trash/items/{itemId}/preview/{size}:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1trash~1items~1{itemId}~1preview~1{size}'
+  /api/v1/trash/items/deletion:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1trash~1items~1deletion'
+  /api/v1/trash/collections/{collectionId}:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1trash~1collections~1{collectionId}'
+  /api/v1/trash/emptying:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1trash~1emptying'

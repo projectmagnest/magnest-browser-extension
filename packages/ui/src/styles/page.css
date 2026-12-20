@@ -1,0 +1,12 @@
+/* Global styles for the extension's own pages (popup, options, connect). In-page UI uses base.css only. */
+@import './fonts.css';
+@import './base.css';
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+}

@@ -1,0 +1,18 @@
+{
+  "name": "@magnest-ext/api-client",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "generate": "openapi-typescript spec/openapi/magnest-api.yaml -o src/generated/schema.d.ts && node scripts/write-version.mjs",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "openapi-fetch": "0.17.0"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0"
+  }
+}

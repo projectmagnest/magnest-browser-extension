@@ -1,0 +1,30 @@
+{
+  "app": {
+    "name": "Magnest"
+  },
+  "connecting": {
+    "title": "Connect to your server",
+    "intro": "Enter the address you use to open Magnest in your browser.",
+    "addressLabel": "Server address",
+    "permissionHint": "Your browser will ask whether the extension may access this address. You then sign in on your server’s own page.",
+    "connect": "Connect",
+    "checking": "Checking the address",
+    "errors": {
+      "empty": "Enter the address of your server.",
+      "invalid": "Enter an address like 192.168.1.20:8080 or magnest.example.",
+      "unsupported-scheme": "The address must start with http:// or https://, or with neither.",
+      "permissionDenied": "The extension can connect only if you allow access to this address.",
+      "nothingAnswers": "Nothing answers at this address. Check it, and that your server is running.",
+      "notMagnest": "Something answers at this address, but it is not a Magnest server.",
+      "unexpected": "Something went wrong. Try again."
+    },
+    "found": "Found Magnest {{serverVersion}} at {{origin}}.",
+    "signInNotYet": "Signing in from the extension is not available yet. It needs a newer Magnest server."
+  },
+  "toolbar": {
+    "notConnected": "Not connected",
+    "notConnectedDetail": "Connect the extension to your Magnest server to save images.",
+    "connect": "Connect to a server",
+    "loadFailed": "The extension could not read its state. Close this window and try again."
+  }
+}

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 28 28">
+  <!-- Temporary mark from the UI kit (same as the Logo component): surface square, primary outline, text "M". -->
+  <rect x="1" y="1" width="26" height="26" rx="8" fill="#121827" stroke="#2BC4D4" stroke-width="2"/>
+  <path d="M8 19V9l6 6 6-6v10" fill="none" stroke="#E9EDF5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

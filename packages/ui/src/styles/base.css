@@ -1,0 +1,44 @@
+/* Base element styles shared by extension pages and in-page UI. Scoped to .mn-root so it never touches a web page. */
+@import '../tokens/generated/tokens.css';
+
+.mn-root,
+.mn-root *,
+.mn-root *::before,
+.mn-root *::after {
+  box-sizing: border-box;
+}
+
+.mn-root {
+  color-scheme: dark;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line-height);
+}
+
+.mn-root h1,
+.mn-root h2 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  margin: 0;
+}
+
+.mn-root p {
+  margin: 0;
+}
+
+.mn-root a {
+  color: var(--primary);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.mn-root a:hover {
+  color: var(--primary-hover);
+  text-decoration: underline;
+}
+
+.mn-root :focus-visible {
+  outline: 1px solid var(--primary);
+  box-shadow: var(--focus-ring);
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@magnest-ext/testing",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@magnest-ext/api-client": "workspace:*",
+    "@magnest-ext/core": "workspace:*",
+    "msw": "3.0.12"
+  }
+}
