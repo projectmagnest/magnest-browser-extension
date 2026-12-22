@@ -1,0 +1,29 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  width: 520px;
+  max-width: 100%;
+  padding: 40px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.page {
+  min-height: 100vh;
+  padding: 48px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+}
+
+.wide {
+  width: 720px;
+}
+
+/* A long page (settings) starts at the top instead of the middle. */
+.top {
+  align-items: flex-start;
+}

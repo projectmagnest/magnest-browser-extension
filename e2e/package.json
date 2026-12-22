@@ -1,0 +1,19 @@
+{
+  "name": "@magnest-ext/e2e",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "e2e": "pnpm --filter @magnest-ext/extension build:e2e && playwright test --project stub",
+    "e2e:core": "pnpm --filter @magnest-ext/extension build:e2e && scripts/core-e2e.sh",
+    "e2e:install": "playwright install chromium",
+    "typecheck": "tsc -p tsconfig.json",
+    "screenshot": "node scripts/screenshot.ts"
+  },
+  "devDependencies": {
+    "@magnest-ext/api-client": "workspace:*",
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12"
+  }
+}

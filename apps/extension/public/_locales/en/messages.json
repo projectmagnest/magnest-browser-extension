@@ -1,0 +1,10 @@
+{
+  "extName": {
+    "message": "Magnest",
+    "description": "Name of the extension in the browser and the store."
+  },
+  "extDescription": {
+    "message": "Save images from web pages to your own Magnest server.",
+    "description": "Short description in the browser and the store."
+  }
+}

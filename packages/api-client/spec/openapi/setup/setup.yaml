@@ -1,0 +1,210 @@
+# Endpoints owned by the setup context (installation, first start, setup page, server information).
+openapi: 3.0.3
+info:
+  title: Magnest API - setup
+  version: 1.0.0
+paths:
+  /api/v1/server/info:
+    get:
+      operationId: getServerInfo
+      tags: [server]
+      summary: Server information
+      description: |
+        Public. Apps and extensions call this when they connect, to check that the address belongs to a
+        Magnest server and which API version it speaks. A version difference never blocks the user;
+        a client only turns off the features the server does not have yet.
+      security: []
+      responses:
+        '200':
+          description: Server information.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerInfo'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/server/identity-proof:
+    post:
+      operationId: proveServerIdentity
+      tags: [server]
+      summary: The server proves that it holds its identity key
+      description: |
+        Public and without CSRF token, also over plain HTTP: an app asks it before it sends its token or an image
+        to an address, and checks the signature with the identity key it pinned when it connected (EXT-CONN-4).
+        Nothing is stored. Slowed down per network address. Since API 1.1.0.
+
+        Error codes: `setup.nonce-invalid` (400: not base64url, or not 16 to 64 bytes), `setup.too-many-requests`
+        (429).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IdentityProofRequest'
+      responses:
+        '200':
+          description: 'The signature. `Cache-Control: no-store`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityProof'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/setup:
+    get:
+      operationId: getSetupStatus
+      tags: [setup]
+      summary: State of the setup page
+      description: |
+        Public, because the web app needs it before anyone can sign in: while setup is open, every address of
+        the web app leads to the setup page (CORE-START-3). Also tells whether a setup code is needed
+        (CORE-START-4) and whether this connection is refused because a public server needs HTTPS
+        (CORE-START-6).
+      security: []
+      responses:
+        '200':
+          description: State of the setup page for this request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetupStatus'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    post:
+      operationId: createFirstAdmin
+      tags: [setup]
+      summary: Create the first admin
+      description: |
+        Public, because no user exists yet. Works only while setup is open, and only once even if two requests
+        arrive at the same moment (CORE-START-5). Needs the CSRF token like every state-changing request.
+        On a public server it needs HTTPS and the setup code from the server log (CORE-START-4, CORE-START-6).
+        The new user has the roles admin and member and is signed in at once: the response sets the session
+        cookie (CORE-START-3).
+
+        Error codes: `setup.already-completed` (409), `setup.https-required` (403), `setup.wrong-code` (422),
+        `setup.too-many-attempts` (429, with `Retry-After` and `retryAfterSeconds`), `users.username-invalid`,
+        `users.display-name-invalid`, `users.email-invalid`, `users.password-invalid` (422).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFirstAdminRequest'
+      responses:
+        '201':
+          description: The admin was created and is signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FirstAdminCreated'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+components:
+  schemas:
+    ServerInfo:
+      type: object
+      required: [apiVersion, serverVersion, installationType]
+      properties:
+        apiVersion:
+          type: string
+          description: Version of this API description (info.version), semantic versioning.
+          example: 1.0.0
+        serverVersion:
+          type: string
+          description: Version of the Magnest server.
+          example: 0.1.0
+        installationType:
+          $ref: '#/components/schemas/InstallationType'
+        setupOpen:
+          type: boolean
+          description: |
+            True while the first admin has not been created. Apps say "Finish setting up your server first" instead
+            of opening the sign-in page (CORE-AUTH-7). Since API 1.1.0.
+        httpsRequired:
+          type: boolean
+          description: |
+            True when this is a public server and this request came over plain HTTP: signing in and connecting
+            apps would be refused, so apps suggest the `https://` address at once (CORE-AUTH-7). Since API 1.1.0.
+        identity:
+          $ref: '../auth/auth.yaml#/components/schemas/ServerIdentityKey'
+    IdentityProofRequest:
+      type: object
+      required: [nonce]
+      properties:
+        nonce:
+          type: string
+          description: A fresh random value from the app, 16 to 64 bytes, base64url without padding.
+    IdentityProof:
+      type: object
+      required: [publicKey, signature]
+      properties:
+        publicKey:
+          type: string
+          description: The server's identity key, as in server info (base64url, 32 bytes).
+        signature:
+          type: string
+          description: |
+            Ed25519 signature, base64url without padding, of the UTF-8 bytes of `magnest-identity-v1` followed by a
+            line feed and the nonce exactly as sent. The key signs nothing else.
+    InstallationType:
+      type: string
+      description: How the server is installed. `public` servers can be reached from the internet.
+      enum: [home, public]
+    SetupStatus:
+      type: object
+      required: [open, setupCodeRequired, httpsRequired, secureConnection]
+      properties:
+        open:
+          type: boolean
+          description: True while no admin exists. Once false, it stays false, also after restarts.
+        setupCodeRequired:
+          type: boolean
+          description: True on a public server while setup is open. The code is printed in the server log.
+        httpsRequired:
+          type: boolean
+          description: |
+            True when this server is public and the request did not arrive over HTTPS. Setup and signing in are
+            refused; the web app shows how to open the server over HTTPS.
+        secureConnection:
+          type: boolean
+          description: True when the request arrived over HTTPS (directly or through a trusted reverse proxy).
+    CreateFirstAdminRequest:
+      type: object
+      required: [username, displayName, password]
+      properties:
+        setupCode:
+          type: string
+          description: The one-time code from the server log. Required on public servers, ignored on home servers.
+          example: 7K2D-9QXM-4HBR
+        username:
+          type: string
+          description: Used to sign in. 1 to 64 characters, no @ sign and no spaces. Case is ignored.
+          example: robin
+        displayName:
+          type: string
+          description: Shown to other people on this server. 1 to 100 characters.
+          example: Robin
+        password:
+          type: string
+          format: password
+          description: Must not be empty. No other rules; a second factor is recommended instead.
+        email:
+          type: string
+          description: Optional. Works as login instead of the username.
+          example: robin@example.com
+    FirstAdminCreated:
+      type: object
+      required: [userId, username, displayName]
+      properties:
+        userId:
+          type: string
+          format: uuid
+          description: Id of the new admin.
+        username:
+          type: string
+          description: The username as stored.
+        displayName:
+          type: string
+          description: The display name as stored.

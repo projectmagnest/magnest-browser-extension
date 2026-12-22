@@ -1,0 +1,36 @@
+{
+  "name": "@magnest-ext/extension",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "prepare": "wxt prepare",
+    "dev": "wxt",
+    "dev:edge": "wxt -b edge",
+    "build": "wxt build -b chrome && wxt build -b edge",
+    "build:e2e": "wxt build -b chrome --mode e2e",
+    "zip": "wxt zip -b chrome && wxt zip -b edge",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@magnest-ext/adapters": "workspace:*",
+    "@magnest-ext/core": "workspace:*",
+    "@magnest-ext/ui": "workspace:*",
+    "@tanstack/react-query": "5.108.9",
+    "@webext-core/messaging": "4.0.2",
+    "i18next": "27.2.15",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-i18next": "18.0.4"
+  },
+  "devDependencies": {
+    "@magnest-ext/testing": "workspace:*",
+    "@types/chrome": "0.3.10",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@webext-core/fake-browser": "2.0.2",
+    "@wxt-dev/module-react": "1.2.2",
+    "wxt": "0.21.5"
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "app": {
+    "name": "Magnest"
+  },
+  "connecting": {
+    "title": "Connect to your server",
+    "intro": "Enter the address you use to open Magnest in your browser.",
+    "addressLabel": "Server address",
+    "permissionHint": "Your browser will ask whether the extension may access this address. You then sign in on your server’s own page.",
+    "connect": "Connect",
+    "checking": "Checking the address",
+    "waiting": "Sign in on your server’s page…",
+    "errors": {
+      "empty": "Enter the address of your server.",
+      "invalid": "Enter an address like 192.168.1.20:8080 or magnest.example.",
+      "unsupported-scheme": "The address must start with http:// or https://, or with neither.",
+      "permissionDenied": "The extension can connect only if you allow access to this address.",
+      "nothingAnswers": "Nothing answers at this address. Check it, and that your server is running.",
+      "notMagnest": "Something answers at this address, but it is not a Magnest server.",
+      "setupOpen": "Finish setting up your server first. Open this address in your browser to create the first admin.",
+      "httpsRequired": "This server can be reached from the internet. Use {{httpsAddress}} instead, so that your password and images are encrypted.",
+      "tooOld": "This Magnest server is too old for the extension. Please update your server, then try again.",
+      "cancelled": "Connecting was cancelled. Press Connect to try again.",
+      "failed": "Your server did not finish the connection. Try again.",
+      "otherServer": "This is a different Magnest server. To use it, choose “Change server”.",
+      "unexpected": "Something went wrong. Try again."
+    }
+  },
+  "connected": {
+    "title": "You are connected",
+    "text": "Signed in as <strong>{{name}}</strong> on {{address}}. Right-click an image on any page and choose “Save to Magnest”.",
+    "done": "Done"
+  },
+  "localHint": {
+    "text": "This address works only in your home network. To save from elsewhere too, add a Tailscale address or another one that can be reached from outside.",
+    "addAddress": "Add an address",
+    "dismiss": "Dismiss"
+  },
+  "settings": {
+    "title": "Settings",
+    "addresses": {
+      "title": "Server addresses",
+      "intro": "All addresses lead to the same server. The first one that answers is used.",
+      "checking": "Checking…",
+      "status": {
+        "in-use": "In use",
+        "answers": "Answers",
+        "no-answer": "Does not answer",
+        "other-server": "Another server answers here",
+        "not-magnest": "Not a Magnest server"
+      },
+      "local": "{{status}}, works only at home",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "remove": "Remove",
+      "removeLast": "The last address cannot be removed.",
+      "addLabel": "Add an address",
+      "addPlaceholder": "magnest.example.com",
+      "add": "Add",
+      "errors": {
+        "duplicate": "This address is already in the list.",
+        "otherServer": "This is a different Magnest server. To use it, choose “Change server”."
+      }
+    },
+    "account": {
+      "title": "Account",
+      "signedInAs": "Signed in as {{name}}",
+      "signedOut": "You are signed out. Sign in again to save to your library.",
+      "signOut": "Sign out",
+      "signInAgain": "Sign in again",
+      "changeServer": "Change server",
+      "confirmChange_one": "{{count}} image in the queue will be deleted.",
+      "confirmChange_other": "{{count}} images in the queue will be deleted.",
+      "changeAnyway": "Change server anyway",
+      "cancel": "Cancel"
+    }
+  },
+  "toolbar": {
+    "notConnected": "Not connected",
+    "notConnectedDetail": "Connect the extension to your Magnest server to save images.",
+    "connect": "Connect to a server",
+    "connectedAs": "Connected as {{name}}",
+    "unreachable": "Server is unreachable",
+    "signedInAs": "Signed in as {{name}}.",
+    "signedOut": "You are signed out",
+    "signedOutDetail": "Sign in again to send the queue to your library.",
+    "signInAgain": "Sign in again",
+    "openLibrary": "Open library",
+    "settings": "Settings",
+    "loadFailed": "The extension could not read its state. Close this window and try again."
+  }
+}

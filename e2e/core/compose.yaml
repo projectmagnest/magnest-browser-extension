@@ -1,0 +1,47 @@
+# magnest-core for the `core` E2E suite (scripts/core-e2e.sh): the server image and PostgreSQL, nothing kept on disk.
+# MAGNEST_IMAGE defaults to the image magnest-core builds with `./gradlew :app:dockerImage`.
+# Modelled on magnest-core's docker/compose.yaml; keep the required settings in step with it.
+name: magnest-ext-e2e
+
+services:
+  magnest:
+    image: ${MAGNEST_IMAGE:-projectmagnest/magnest:dev}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      MAGNEST_INSTALLATION_TYPE: home
+      MAGNEST_DB_URL: jdbc:postgresql://postgres:5432/magnest
+      MAGNEST_DB_USER: magnest
+      MAGNEST_DB_PASSWORD: magnest
+      MAGNEST_STORAGE_DATABASE_DIR: /var/lib/magnest/db-disk
+    ports:
+      - '127.0.0.1:${MAGNEST_E2E_CORE_PORT:-18090}:8080'
+    # The server does not run as root: the in-memory folders must be writable for it.
+    tmpfs:
+      - /var/lib/magnest/data:mode=1777
+      - /var/lib/magnest/media:mode=1777
+      - /var/lib/magnest/db-disk:mode=1777
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'wget -qO- http://localhost:8080/api/v1/server/info >/dev/null || curl -fs http://localhost:8080/api/v1/server/info >/dev/null',
+        ]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: magnest
+      POSTGRES_USER: magnest
+      POSTGRES_PASSWORD: magnest
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U magnest -d magnest']
+      interval: 2s
+      timeout: 3s
+      retries: 30
