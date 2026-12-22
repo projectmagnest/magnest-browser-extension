@@ -32,6 +32,7 @@ pnpm check            # format, lint, types, architecture rules, Vitest (+covera
 pnpm test             # Vitest only (unit, integration, component)
 pnpm e2e              # Playwright, stub servers            pnpm e2e:core   # against magnest-core's image (Docker)
 pnpm dev              # WXT dev mode                        pnpm build      # .output/chrome-mv3, edge-mv3
+pnpm build:local      # build + how to load/reload it in Chrome (--edge, --clean, --install)
 pnpm screenshot options.html <dir> [--type <text>]          # Claude's UI check (after build:e2e), see ui-testing skill
 pnpm sync:core-api    # refresh vendored core API            pnpm sync:tokens  # refresh PRD design tokens
 ```

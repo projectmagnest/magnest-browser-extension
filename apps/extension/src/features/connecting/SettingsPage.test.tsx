@@ -120,7 +120,7 @@ describe('EXT-CONN-2: use several addresses', () => {
     await vi.waitFor(() => {
       expect(services.calls).toContain('addAddress photos.example.org');
     });
-    expect(services.calls).toContain('requestHostPermission *://photos.example.org/*');
+    expect(services.calls).toContain('requestHostPermission http://photos.example.org/* https://photos.example.org/*');
     expect(services.calls.some((call) => call.startsWith('launchSignInWindow'))).toBe(false);
     expect(screen.getByRole('textbox', { name: 'Add an address' })).toHaveValue('');
   });

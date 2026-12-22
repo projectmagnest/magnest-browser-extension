@@ -38,7 +38,7 @@ export { isLocalAddress } from './domain/local-address';
 export { ADDRESS_TIMEOUT_MS, type OriginAnswer, type ProbeOutcome } from './domain/probe';
 export {
   candidateOrigins,
-  hostPermissionPattern,
+  hostPermissionOrigins,
   parseServerAddress,
   type AddressError,
   type ServerAddress,

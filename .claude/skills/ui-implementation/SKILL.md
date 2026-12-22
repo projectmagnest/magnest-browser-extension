@@ -22,7 +22,8 @@ read their HTML); UI kit: PRD `design/ui-kit.md`.
   Query keys are exported constants. After an action that changes state, invalidate the affected keys.
 - Never `fetch`, never the api-client, never adapters in UI code (R7, R8).
 - Browser calls only through `useServices()`. A permission prompt must start synchronously in the click handler
-  (call `requestHostPermission` before the first `await`).
+  (call `requestHostPermission` before the first `await`, with origins from `hostPermissionOrigins`, which the
+  manifest's `OPTIONAL_HOST_PERMISSIONS` must contain: `*://` patterns are refused without a prompt).
 - Show every state the mockups and stories name: loading (button text such as "Checking the address", disabled),
   success, each error (as a field error with `role` / `aria-invalid`, or a `StatusLine`), empty.
 

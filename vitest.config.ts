@@ -21,7 +21,11 @@ export default defineConfig({
           name: 'integration',
           globals: true,
           environment: 'node',
-          include: ['packages/adapters/src/**/*.test.ts', 'apps/extension/src/background/**/*.test.ts'],
+          include: [
+            'packages/adapters/src/**/*.test.ts',
+            'apps/extension/src/background/**/*.test.ts',
+            'apps/extension/src/app/**/*.test.ts',
+          ],
         },
       },
       {

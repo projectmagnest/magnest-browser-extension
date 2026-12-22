@@ -1,4 +1,4 @@
-import { candidateOrigins, hostPermissionPattern, parseServerAddress, type ServerAddress } from './server-address';
+import { candidateOrigins, hostPermissionOrigins, parseServerAddress, type ServerAddress } from './server-address';
 
 const parsed = (input: string): ServerAddress => {
   const result = parseServerAddress(input);
@@ -46,7 +46,11 @@ describe('EXT-CONN-1: server address', () => {
     expect(candidateOrigins(parsed('http://nas'))).toEqual(['http://nas']);
   });
 
-  it('asks for the host on every scheme and port', () => {
-    expect(hostPermissionPattern(parsed('https://nas.local:8443'))).toBe('*://nas.local/*');
+  it('asks for the host over HTTP and HTTPS, on every port, one pattern per scheme', () => {
+    expect(hostPermissionOrigins(parsed('https://nas.local:8443'))).toEqual([
+      'http://nas.local/*',
+      'https://nas.local/*',
+    ]);
+    expect(hostPermissionOrigins(parsed('[::1]:8080'))).toEqual(['http://[::1]/*', 'https://[::1]/*']);
   });
 });

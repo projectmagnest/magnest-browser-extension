@@ -18,8 +18,10 @@ PRD: [connecting to a server](https://github.com/projectmagnest/magnest-prd/blob
 | a path, query, fragment, user name, spaces, port above 65535      | `invalid`                                             |
 
 - `candidateOrigins(address)`: the origins to try, in order.
-- `hostPermissionPattern(address)`: `*://<host>/*`. Browsers ignore ports in host permissions, so one grant
-  covers HTTP, HTTPS and every port of the host.
+- `hostPermissionOrigins(address)`: `http://<host>/*` and `https://<host>/*`, asked in one prompt. Browsers
+  ignore ports in host permissions, so the grant covers every port. Not `*://<host>/*`: Chrome grants only origins
+  that one manifest pattern contains, and the manifest has `http://*/*` and `https://*/*` separately, so it refuses
+  `*://` at once without a prompt (`apps/extension/src/app/host-permissions.test.ts` guards this).
 
 ## Checking an address
 

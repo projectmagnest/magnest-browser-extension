@@ -4,7 +4,7 @@ import type { ExtensionServices } from './services';
 
 export const realServices: ExtensionServices = {
   background: backgroundClient,
-  requestHostPermission: (pattern) => browser.permissions.request({ origins: [pattern] }),
+  requestHostPermission: (origins) => browser.permissions.request({ origins: [...origins] }),
   launchSignInWindow: async (url) => {
     try {
       const redirect = await browser.identity.launchWebAuthFlow({ url, interactive: true });

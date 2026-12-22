@@ -13,6 +13,7 @@
     "postinstall": "pnpm generate",
     "dev": "pnpm --filter @magnest-ext/extension dev",
     "build": "pnpm --filter @magnest-ext/extension build",
+    "build:local": "tooling/scripts/build-local.sh",
     "format": "prettier --write . && eslint . --fix",
     "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings 0",

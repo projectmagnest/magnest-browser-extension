@@ -10,8 +10,11 @@ import type { BackgroundApi } from '../messaging';
  */
 export interface ExtensionServices {
   readonly background: BackgroundApi;
-  /** Shows the browser's permission prompt. Must be called in a click handler, before any `await`. */
-  readonly requestHostPermission: (pattern: string) => Promise<boolean>;
+  /**
+   * Shows the browser's permission prompt for these origins (one prompt). Must be called in a click handler, before
+   * any `await`. Each origin must be contained by one of `OPTIONAL_HOST_PERMISSIONS`, or the browser refuses at once.
+   */
+  readonly requestHostPermission: (origins: readonly string[]) => Promise<boolean>;
   /**
    * EXT-CONN-1: opens the server's sign-in page in a browser window and waits until it sends the browser back to the
    * extension, or the user closes the window. Runs in the page because signing in may take longer than the service

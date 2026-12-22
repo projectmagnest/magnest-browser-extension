@@ -1,4 +1,4 @@
-import { hostPermissionPattern, parseServerAddress } from '@magnest-ext/core';
+import { hostPermissionOrigins, parseServerAddress } from '@magnest-ext/core';
 import { Button, Logo, PanelPage, TextField } from '@magnest-ext/ui';
 import { useRef, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -32,7 +32,7 @@ export function ConnectPage({ onConnected }: { onConnected: (address: string) =>
     }
     setError(undefined);
     // The permission prompt must start in the click itself, before any await.
-    const permission = requestHostPermission(hostPermissionPattern(parsed.value));
+    const permission = requestHostPermission(hostPermissionOrigins(parsed.value));
     busy.current = true;
     void (async () => {
       try {

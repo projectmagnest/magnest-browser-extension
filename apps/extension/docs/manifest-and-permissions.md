@@ -9,12 +9,12 @@ permission is not in its allow-list.
 
 ## Now
 
-| Key                         | Value                       | Why                                                                                                                                                                |
-| --------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `permissions`               | `storage`, `identity`       | `storage`: keep the connection (and later the queue). `identity`: the sign-in window (`launchWebAuthFlow`) for connecting (EXT-CONN-1); shows no prompt at install |
-| `optional_host_permissions` | `http://*/*`, `https://*/*` | Lets the extension ask at runtime, from the user's click, for the host of each server address (EXT-CONN-1, 2). The browser asks only for that host, all ports      |
-| `options_ui.open_in_tab`    | `true`                      | The settings page is the full-page connect page of the mockups                                                                                                     |
-| `default_locale`            | `en`                        | Name and description come from `public/_locales`                                                                                                                   |
+| Key                         | Value                       | Why                                                                                                                                                                                                                        |
+| --------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `permissions`               | `storage`, `identity`       | `storage`: keep the connection (and later the queue). `identity`: the sign-in window (`launchWebAuthFlow`) for connecting (EXT-CONN-1); shows no prompt at install                                                         |
+| `optional_host_permissions` | `http://*/*`, `https://*/*` | Lets the extension ask at runtime, from the user's click, for the host of each server address (EXT-CONN-1, 2): `http://<host>/*` and `https://<host>/*` in one prompt, all ports. Defined in `src/app/host-permissions.ts` |
+| `options_ui.open_in_tab`    | `true`                      | The settings page is the full-page connect page of the mockups                                                                                                                                                             |
+| `default_locale`            | `en`                        | Name and description come from `public/_locales`                                                                                                                                                                           |
 
 ## Planned, already in the allow-list
 

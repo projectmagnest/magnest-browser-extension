@@ -1,6 +1,7 @@
 /.claude/local-no-commit/
 node_modules/
 .output/
+local-build/
 .wxt/
 coverage/
 test-results/

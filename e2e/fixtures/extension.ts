@@ -37,6 +37,9 @@ export const test = base.extend<ExtensionFixtures>({
     await use(id);
   },
   openExtensionPage: async ({ context, extensionId }, use) => {
+    // The extension opens its settings page after the installation (`runtime.openOptionsPage`). If a test opens
+    // options.html before that, the browser reuses the test's tab and interrupts its navigation: wait for it first.
+    await openedPage(context, `chrome-extension://${extensionId}/options.html`);
     await use(async (path) => {
       const page = await context.newPage();
       await page.goto(`chrome-extension://${extensionId}/${path}`);

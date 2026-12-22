@@ -1,5 +1,5 @@
 import {
-  hostPermissionPattern,
+  hostPermissionOrigins,
   parseServerAddress,
   type AddressChange,
   type AddressCheck,
@@ -116,7 +116,7 @@ function AddAddressForm({ field, focus }: { field: React.RefObject<HTMLInputElem
     }
     setError(undefined);
     // EXT-CONN-2: the browser asks for access to the new address; this needs the click itself.
-    const permission = requestHostPermission(hostPermissionPattern(parsed.value));
+    const permission = requestHostPermission(hostPermissionOrigins(parsed.value));
     busy.current = true;
     void (async () => {
       try {

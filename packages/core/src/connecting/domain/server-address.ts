@@ -63,9 +63,11 @@ export function candidateOrigins(address: ServerAddress): readonly string[] {
 }
 
 /**
- * The match pattern the browser is asked for before the extension talks to an address. It covers HTTP and HTTPS
- * and every port of the host, because browsers ignore ports in host permissions.
+ * The origins the browser is asked for before the extension talks to an address: the host over HTTP and HTTPS (the
+ * extension tries both, and suggests HTTPS for a public server), every port, because browsers ignore ports in host
+ * permissions. One pattern per scheme: Chrome grants only patterns that a manifest pattern contains, and
+ * `*://host/*` is not contained by `http://*\/*` or `https://*\/*` alone (it refuses it without a prompt).
  */
-export function hostPermissionPattern(address: ServerAddress): string {
-  return `*://${address.host}/*`;
+export function hostPermissionOrigins(address: ServerAddress): readonly string[] {
+  return [`http://${address.host}/*`, `https://${address.host}/*`];
 }

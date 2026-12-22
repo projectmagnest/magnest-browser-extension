@@ -14,6 +14,7 @@ Reference: `packages/testing/docs/test-levels.md`. E2E and visual checks: `ui-te
 | a rule or use case of core                        | Unit         | next to the code in `packages/core/src`, `*.test.ts` |
 | an adapter (HTTP, storage, browser API)           | Integration  | next to the adapter, `*.test.ts`                     |
 | the background wiring (use cases + real adapters) | Integration  | `apps/extension/src/background/*.test.ts`            |
+| core rules against the manifest (permissions)     | Integration  | `apps/extension/src/app/*.test.ts`                   |
 | a page or component                               | Component    | next to it, `*.test.tsx`                             |
 | package and layer boundaries                      | Architecture | `.dependency-cruiser.cjs` (add a rule, document it)  |
 | the main path of a story with a screen            | E2E          | `e2e/specs/stub/` (+ `core/` when core supports it)  |

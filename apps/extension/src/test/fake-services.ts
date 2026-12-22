@@ -69,8 +69,8 @@ export class FakeServices implements ExtensionServices {
   /** What `dismissLocalHint` and `signOut` answer; defaults to the current state. */
   stateAfterAction: Partial<Record<'dismissLocalHint' | 'signOut', ConnectionState>> = {};
 
-  requestHostPermission = (pattern: string): Promise<boolean> => {
-    this.calls.push(`requestHostPermission ${pattern}`);
+  requestHostPermission = (origins: readonly string[]): Promise<boolean> => {
+    this.calls.push(`requestHostPermission ${origins.join(' ')}`);
     return Promise.resolve(this.permissionGranted);
   };
 

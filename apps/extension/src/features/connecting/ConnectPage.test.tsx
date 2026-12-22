@@ -39,7 +39,7 @@ describe('EXT-CONN-1: connect page', () => {
       expect(onConnected).toHaveBeenCalledWith('192.168.1.20:8080');
     });
     expect(services.calls).toEqual([
-      'requestHostPermission *://192.168.1.20/*',
+      'requestHostPermission http://192.168.1.20/* https://192.168.1.20/*',
       'startConnect 192.168.1.20:8080',
       'launchSignInWindow http://192.168.1.20:8080/connect?x',
       'finishConnect redirect',
@@ -108,8 +108,8 @@ describe('EXT-CONN-1: connect page', () => {
   it('starts one sign-in only, even when Enter is pressed again during the permission prompt', async () => {
     const services = new FakeServices();
     let grant: (granted: boolean) => void = () => undefined;
-    services.requestHostPermission = (pattern) => {
-      services.calls.push(`requestHostPermission ${pattern}`);
+    services.requestHostPermission = (origins) => {
+      services.calls.push(`requestHostPermission ${origins.join(' ')}`);
       return new Promise((resolve) => {
         grant = resolve;
       });
@@ -135,7 +135,7 @@ describe('EXT-CONN-1: connect page', () => {
     expect(
       await screen.findByText('The extension can connect only if you allow access to this address.'),
     ).toBeVisible();
-    expect(services.calls).toEqual(['requestHostPermission *://nas.local/*']);
+    expect(services.calls).toEqual(['requestHostPermission http://nas.local/* https://nas.local/*']);
   });
 
   it.each([

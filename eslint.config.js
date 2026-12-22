@@ -11,6 +11,7 @@ export default tseslint.config(
     ignores: [
       '**/node_modules',
       '**/.output',
+      'local-build',
       '**/.wxt',
       '**/coverage',
       '**/generated',
