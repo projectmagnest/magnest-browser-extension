@@ -1,4 +1,5 @@
-import { Button, IconButton, Logo, StatusLine } from '@magnest-ext/ui';
+import { Button, IconButton, Logo, Notice, StatusLine } from '@magnest-ext/ui';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../../app';
 import { useConnectionCheck, useConnectionState } from '../connecting';
@@ -12,10 +13,17 @@ import styles from './ToolbarPopup.module.css';
  */
 export function ToolbarPopup() {
   const { t } = useTranslation();
-  const { openSettings, openTab, closePopup } = useServices();
+  const services = useServices();
+  const { openSettings, openTab, closePopup } = services;
   const state = useConnectionState();
   const connected = state.data !== undefined && state.data.kind !== 'not-connected';
   const check = useConnectionCheck(connected);
+  // EXT-IMG-1: "Save to Magnest" on a page where extensions cannot run opens this popup with a notice (once).
+  const notice = useQuery({
+    queryKey: ['toolbar-notice'],
+    queryFn: () => services.background.takeToolbarNotice(),
+    staleTime: Infinity,
+  });
   const libraryUrl = check.data?.libraryUrl;
 
   const toSettings = () => {
@@ -28,6 +36,7 @@ export function ToolbarPopup() {
         <Logo name={t('app.name')} size="small" />
         {connected && <IconButton icon="settings" label={t('toolbar.settings')} onClick={toSettings} />}
       </div>
+      {notice.data === 'cannot-save-here' && <Notice>{t('toolbar.cannotSaveHere')}</Notice>}
       {state.isError && <StatusLine tone="danger" title={t('toolbar.loadFailed')} />}
       {state.data?.kind === 'not-connected' && (
         <>

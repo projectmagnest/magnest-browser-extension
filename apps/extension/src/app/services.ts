@@ -25,8 +25,13 @@ export interface ExtensionServices {
   readonly openSettings: () => Promise<void>;
   /** Opens an address in a new tab ("Open library"). */
   readonly openTab: (url: string) => Promise<void>;
-  /** Closes the toolbar popup. */
+  /** Closes the toolbar popup, the save popup's frame on the page, or the permission window. */
   readonly closePopup: () => void;
+  /**
+   * EXT-IMG-1: keeps the port of a save open while its popup is on the page (opened again if the service worker
+   * restarts); the background cancels the save when it closes. Returns the function that closes it.
+   */
+  readonly connectSave: (id: string) => () => void;
 }
 
 export const ServicesContext = createContext<ExtensionServices | null>(null);

@@ -21,7 +21,9 @@
 | Spec                            | Stories                                                                                                                                                                                       |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `specs/core/connecting.spec.ts` | EXT-CONN-1, 4: connect through core's real sign-in and "Connect" pages, with the identity proof; EXT-CONN-5: sign out ends the device; QUEUE-5: a device signed out in the web app is noticed |
+| `specs/core/saving.spec.ts`     | EXT-IMG-1, 2, 4, 6: save into a new collection, read the item back (file name, source, size, collection); the duplicate and "Save anyway"; EXT-IMG-5: a screenshot is marked on the server    |
 
 The spec creates the first admin through `POST /api/v1/setup` when setup is open (else signs in), and uses the web
-API with its CSRF header (`X-XSRF-TOKEN`) to read and end devices. The tests run in order (`serial`) on one server.
+API with its CSRF header (`X-XSRF-TOKEN`) to read and end devices. The tests run one at a time (`--workers 1`, `serial`) on one server: signing out in Settings › Devices ends every
+extension's access, so tests must not overlap.
 The image must be built from a core commit with API 1.1.0 or later.

@@ -41,6 +41,72 @@ export const coreApi = (origin: string) => ({
       return new HttpResponse(null, { status: 204 });
     }),
   ],
+
+  collectionNames: (names: Schemas['CollectionName'][] | { status: number; code: string }) =>
+    http.get(`${origin}/api/v1/collection-names`, () =>
+      Array.isArray(names) ? HttpResponse.json(names) : problem(names.status, names.code),
+    ),
+
+  /** Creates a collection with any name, or answers a problem code. Records the requests. */
+  createCollection: (answer?: { status: number; code: string }, requests: unknown[] = []) =>
+    http.post(`${origin}/api/v1/collections`, async ({ request }) => {
+      const { name } = (await request.json()) as Schemas['CollectionDetails'];
+      requests.push({ name, authorization: request.headers.get('authorization') });
+      if (answer) return problem(answer.status, answer.code);
+      const collection: Schemas['Collection'] = {
+        id: '00000000-0000-4000-8000-0000000000c1',
+        name,
+        imageCount: 0,
+        newestImages: [],
+        createdAt: '2026-12-22T10:00:00Z',
+      };
+      return HttpResponse.json(collection, { status: 201 });
+    }),
+
+  imageLimits: (limits: Schemas['ImageLimits'] = { maxFileSize: 35_000_000, maxPixels: 100_000_000 }) =>
+    http.get(`${origin}/api/v1/images/limits`, () => HttpResponse.json(limits)),
+
+  /**
+   * `POST /api/v1/images`: saves (201), answers a duplicate (200) or a problem. Records query, headers and body.
+   */
+  uploadImage: (
+    answer: { kind: 'saved' } | { kind: 'duplicate'; itemId: string } | { status: number; code: string },
+    uploads: UploadRecord[] = [],
+  ) =>
+    http.post(`${origin}/api/v1/images`, async ({ request }) => {
+      const url = new URL(request.url);
+      uploads.push({
+        query: Object.fromEntries(url.searchParams),
+        idempotencyKey: request.headers.get('idempotency-key'),
+        contentType: request.headers.get('content-type'),
+        authorization: request.headers.get('authorization'),
+        body: new Uint8Array(await request.arrayBuffer()),
+      });
+      if ('status' in answer) return problem(answer.status, answer.code);
+      if (answer.kind === 'duplicate') {
+        return HttpResponse.json({ duplicateOf: { itemId: answer.itemId, savedAt: '2026-01-02T10:00:00Z' } });
+      }
+      return HttpResponse.json({ item: gridImage() }, { status: 201 });
+    }),
+});
+
+export interface UploadRecord {
+  readonly query: Record<string, string>;
+  readonly idempotencyKey: string | null;
+  readonly contentType: string | null;
+  readonly authorization: string | null;
+  readonly body: Uint8Array;
+}
+
+export const gridImage = (overrides: Partial<Schemas['GridImage']> = {}): Schemas['GridImage'] => ({
+  id: '00000000-0000-4000-8000-0000000000a1',
+  width: 1600,
+  height: 2160,
+  format: 'jpeg',
+  animated: false,
+  animatedPreview: false,
+  savedAt: '2026-12-22T10:00:00Z',
+  ...overrides,
 });
 
 /** A token grant as magnest-core answers it, for `key`. */

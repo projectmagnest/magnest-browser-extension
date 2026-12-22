@@ -16,6 +16,13 @@ export const backgroundClient: BackgroundApi = {
   dismissLocalHint: () => sendMessage('dismissLocalHint', undefined),
   signOut: () => sendMessage('signOut', undefined),
   changeServer: (options) => sendMessage('changeServer', options),
+  getSave: (id) => sendMessage('getSave', id),
+  saveImage: (request) => sendMessage('saveImage', request),
+  resendSave: (resend) => sendMessage('resendSave', resend),
+  cancelSave: (id) => sendMessage('cancelSave', id),
+  getOriginal: (id) => sendMessage('getOriginal', id),
+  allowOriginal: (id) => sendMessage('allowOriginal', id),
+  takeToolbarNotice: () => sendMessage('takeToolbarNotice', undefined),
 };
 
 /** Answers the messages with the given implementation. Called once, by the background entrypoint. */
@@ -31,4 +38,11 @@ export function serveBackgroundApi(api: BackgroundApi): void {
   onMessage('dismissLocalHint', () => api.dismissLocalHint());
   onMessage('signOut', () => api.signOut());
   onMessage('changeServer', ({ data }) => api.changeServer(data));
+  onMessage('getSave', ({ data }) => api.getSave(data));
+  onMessage('saveImage', ({ data }) => api.saveImage(data));
+  onMessage('resendSave', ({ data }) => api.resendSave(data));
+  onMessage('cancelSave', ({ data }) => api.cancelSave(data));
+  onMessage('getOriginal', ({ data }) => api.getOriginal(data));
+  onMessage('allowOriginal', ({ data }) => api.allowOriginal(data));
+  onMessage('takeToolbarNotice', () => api.takeToolbarNotice());
 }

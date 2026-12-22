@@ -13,11 +13,19 @@ export default defineConfig({
     description: '__MSG_extDescription__',
     default_locale: 'en',
     // identity: the server's sign-in page in a browser window (launchWebAuthFlow, EXT-CONN-1); no install warning.
-    permissions: ['storage', 'identity'],
+    // contextMenus, activeTab, scripting: "Save to Magnest" on images, access to that tab after the click, and the
+    // popup put on the page then (EXT-IMG-1, 5). None of them shows an install warning.
+    permissions: ['storage', 'identity', 'contextMenus', 'activeTab', 'scripting'],
     // Asked at runtime, from a click, for the addresses of the user's server only (EXT-CONN-1, 2).
     optional_host_permissions: [...OPTIONAL_HOST_PERMISSIONS],
-    // E2E builds (`wxt build --mode e2e`) are granted the test servers on localhost up front, because Playwright
-    // cannot click the browser's permission prompt. Production builds never contain host_permissions.
-    ...(mode === 'e2e' ? { host_permissions: ['*://localhost/*', '*://127.0.0.1/*'] } : {}),
+    // EXT-IMG-1 (in-page UI, apps/extension/docs/in-page-ui.md): the save popup is this page in a frame on web pages. Pages can load it only through the URL the
+    // extension hands out (use_dynamic_url changes it per session), so they cannot probe for the extension.
+    web_accessible_resources: [
+      { resources: ['save-popup.html'], matches: ['http://*/*', 'https://*/*'], use_dynamic_url: true },
+    ],
+    // E2E builds (`wxt build --mode e2e`) are granted every site up front, because Playwright can neither click the
+    // browser's permission prompt nor the right-click menu (which grants activeTab, needed for the tab capture).
+    // Production builds never contain host_permissions (tooling/scripts/check-extension.mjs).
+    ...(mode === 'e2e' ? { host_permissions: ['<all_urls>'] } : {}),
   }),
 });

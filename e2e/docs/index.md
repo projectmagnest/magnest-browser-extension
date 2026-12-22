@@ -17,14 +17,23 @@ Both commands build the E2E package first. First time: `pnpm --filter @magnest-e
 - `context`: a fresh persistent Chromium profile with the extension, per test, so tests never share storage.
 - `extensionId`, `openExtensionPage('options.html' | 'popup.html')`.
 - `openedPage(context, url)`: waits for a page the extension opens by itself (after install, from the popup).
+- `saveFromMenu(page, imageUrl)`: what a click on "Save to Magnest" does: calls the menu's handler in the service
+  worker (`magnestE2E.saveImage`, E2E build only) for the page's tab.
+- `savePopup(page, before?)`: the frame `save-popup.html` on the page (a new one after `before`), to use like a page.
+- `setAllSites(page, allowed)`: whether "all websites" counts as allowed, to test "Get the original" (the E2E build
+  has every site).
+- `pendingSaves(page)`: how many saves wait in the extension's IndexedDB.
+- `fixtures/core.ts`: the web session of the admin and `connectToCore(page)` for the `core` suite.
 
 ## Rules
 
 - Titles start with the story id: `test('EXT-CONN-1: ...')`.
 - Role-based locators and web-first assertions; never fixed waits.
 - The popup is tested as a page (`popup.html` in a tab): Playwright cannot click the toolbar button or the
-  browser's own menus and prompts. The context menu and toolbar badge need other checks (component tests of the
-  code that sets them; manual check before a release).
+  browser's own menus and prompts, and does not see the popup that `action.openPopup` opens (check it through
+  `runtime.getContexts` in the worker). The context menu itself and the toolbar badge need other checks (component
+  and integration tests of the code; manual check before a release). The menu's handler is tested through
+  `saveFromMenu`.
 - The install page (`options.html`) opens in every new profile; close it first when a test expects a new page.
 
 Failure artefacts: `e2e/test-results/` (trace, screenshot), `pnpm --filter @magnest-ext/e2e exec playwright
@@ -39,6 +48,9 @@ pnpm screenshot options.html <folder> --type localhost:1  # fill the first field
 pnpm screenshot popup.html <folder>
 pnpm screenshot options.html <folder> --connected     # connected to a stub server first (settings page)
 ```
+
+The popup on web pages has no page of its own to open: take screenshots in a throwaway spec with
+`saveFromMenu`, `savePopup` and `page.screenshot` (the `ui-testing` skill has an example), and delete it after.
 
 `scripts/screenshot.ts` prints the PNG paths. Compare with the PRD mockups in
 `magnest-docs/design/screens/browser-extension/` (`ui-testing` skill).

@@ -6,5 +6,9 @@
   "extDescription": {
     "message": "Save images from web pages to your own Magnest server.",
     "description": "Short description in the browser and the store."
+  },
+  "menuSaveImage": {
+    "message": "Save to Magnest",
+    "description": "Entry in the right-click menu of an image (EXT-IMG-1)."
   }
 }

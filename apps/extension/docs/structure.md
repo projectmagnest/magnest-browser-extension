@@ -11,11 +11,15 @@ apps/extension
     ├── entrypoints/       WXT entrypoints, thin: they only mount a page or start the background
     │   ├── background.ts  service worker → startBackground()
     │   ├── popup/         toolbar button popup → features/queue
-    │   └── options/       settings page (opens in a tab) → features/connecting
+    │   ├── options/       settings page (opens in a tab) → features/connecting
+    │   ├── save-popup/    the popup on web pages, in a frame → features/saving-images
+    │   ├── permission/    the small window behind "Get the original" → features/saving-images
+    │   └── save-frame.content.ts  runtime content script: places the frame (in-page-ui.md)
     ├── background/        composition root: creates adapters, wires use cases, answers messages
+    │   └── saving/        the right-click menu, reading the image in the page, screenshots, the frame
     ├── messaging/         BackgroundApi (the protocol), client for UI, server for the background
     ├── app/               providers (TanStack Query, ExtensionServices), mountPage(), real services
-    ├── features/<name>/   one folder per PRD feature: connecting, queue (later saving-images)
+    ├── features/<name>/   one folder per PRD feature: connecting, queue, saving-images
     │   ├── index.ts       public surface: the only file other code imports
     │   ├── <Name>Page.tsx / <Name>.tsx  pages and components, CSS Modules next to them
     │   ├── api.ts         TanStack Query hooks over BackgroundApi

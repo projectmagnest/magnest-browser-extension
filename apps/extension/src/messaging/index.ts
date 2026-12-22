@@ -1,2 +1,3 @@
 export { backgroundClient, serveBackgroundApi } from './messaging';
-export type { AddressMove, BackgroundApi } from './protocol';
+export { SAVE_PORT_PREFIX } from './protocol';
+export type { AddressMove, BackgroundApi, OriginalResult, Resend, ToolbarNotice } from './protocol';

@@ -1,32 +1,45 @@
 import {
   BrowserConnectionStore,
   BrowserPendingSignInStore,
+  BrowserSavePreferencesStore,
   HttpAppTokenApi,
   HttpIdentityProver,
+  HttpSavingApi,
   HttpServerInfoReader,
+  IndexedDbPendingSaveStore,
   WebCryptoCrypto,
 } from '@magnest-ext/adapters';
 import {
   AddAddress,
+  CancelSave,
   ChangeServer,
   CheckConnection,
+  CleanUpPendingSaves,
+  KeepSave,
   DismissLocalHint,
   FinishConnecting,
   GetConnectionState,
+  GetSave,
   MoveAddress,
+  PrepareSave,
   ProbeServer,
   RemoveAddress,
   ResolveServer,
   RetryRevocations,
+  SaveImage,
   SignOut,
   StartConnecting,
   StartSigningInAgain,
   TokenRevoker,
   type ConnectConfig,
+  type ImageTools,
   type QueueInfo,
+  type SavingDeps,
 } from '@magnest-ext/core';
 import type { Browser } from 'wxt/browser';
 import type { BackgroundApi } from '../messaging';
+import type { SavingBrowser } from './saving/saving-browser';
+import { SavingFlow, type MenuClick } from './saving/saving-flow';
 
 export interface BackgroundDeps {
   /** `browser.storage.local`: the connection and the token. */
@@ -37,12 +50,26 @@ export interface BackgroundDeps {
   readonly crypto: globalThis.Crypto;
   readonly config: ConnectConfig;
   readonly now: () => number;
+  /** `indexedDB`: pending saves with their images (EXT-IMG-1). */
+  readonly indexedDB: IDBFactory;
+  /** Tabs, page scripts, windows and permissions for saving; faked in tests. */
+  readonly savingBrowser: SavingBrowser;
+  /** Decoding and cutting images (OffscreenCanvas in the worker); faked in tests. */
+  readonly images: ImageTools;
 }
 
 export interface Background {
   readonly api: BackgroundApi;
   /** EXT-CONN-5: ends tokens that could not be ended when signing out; run whenever the worker wakes. */
   readonly retryRevocations: () => Promise<void>;
+  /** EXT-IMG-1: a click on "Save to Magnest". */
+  readonly onSaveClick: (click: MenuClick) => Promise<void>;
+  /** EXT-IMG-1: the popup's port closed (page closed or left, popup closed). */
+  readonly onPopupClosed: (id: string) => Promise<void>;
+  /** The popup of a save (re)connected its port: it is still open. */
+  readonly onPopupOpened: (id: string) => Promise<void>;
+  /** Removes pending saves nobody finished; run whenever the worker wakes. */
+  readonly cleanUpSaves: () => Promise<number>;
 }
 
 /** Until the queue exists (EXT-QUEUE-2), nothing waits in it. */
@@ -84,6 +111,34 @@ export function createBackground(deps: BackgroundDeps): Background {
   const changeServer = new ChangeServer(store, revoker, emptyQueue);
   const retryRevocations = new RetryRevocations(revoker, store);
 
+  const server = new HttpSavingApi(deps.fetch);
+  const saving: SavingDeps = {
+    connections: store,
+    resolver,
+    collections: server,
+    limits: server,
+    uploader: server,
+    pending: new IndexedDbPendingSaveStore(deps.indexedDB),
+    preferences: new BrowserSavePreferencesStore(deps.storage),
+    images: deps.images,
+    crypto,
+    now: deps.now,
+  };
+  const prepareSave = new PrepareSave(saving);
+  const saveImage = new SaveImage(saving);
+  const cancelSave = new CancelSave(saving);
+  const getSave = new GetSave(saving);
+  const cleanUpSaves = new CleanUpPendingSaves(saving);
+  const keepSave = new KeepSave(saving);
+  const flow = new SavingFlow({
+    browser: deps.savingBrowser,
+    session: deps.sessionStorage,
+    images: deps.images,
+    connectionState: getConnectionState,
+    prepare: prepareSave,
+    cancel: cancelSave,
+  });
+
   return {
     api: {
       getConnectionState: () => getConnectionState.run(),
@@ -97,7 +152,18 @@ export function createBackground(deps: BackgroundDeps): Background {
       dismissLocalHint: () => dismissLocalHint.run(),
       signOut: () => signOut.run(),
       changeServer: (options) => changeServer.run(options),
+      getSave: async (id) => (await getSave.run(id)) ?? null,
+      saveImage: (request) => saveImage.run(request),
+      resendSave: ({ id, duplicates }) => saveImage.resend(id, duplicates),
+      cancelSave: (id) => flow.cancel(id),
+      getOriginal: (id) => flow.getOriginal(id),
+      allowOriginal: (id) => flow.allowOriginal(id),
+      takeToolbarNotice: async () => (await flow.takeToolbarNotice()) ?? null,
     },
     retryRevocations: () => retryRevocations.run(),
+    onSaveClick: (click) => flow.onMenuClick(click),
+    onPopupClosed: (id) => flow.cancel(id),
+    onPopupOpened: (id) => keepSave.run(id),
+    cleanUpSaves: () => cleanUpSaves.run(),
   };
 }

@@ -1,0 +1,156 @@
+import type {
+  CallProblem,
+  CallResult,
+  CollectionName,
+  CollectionsApi,
+  CreateCollectionResult,
+  ImageLimits,
+  ImageLimitsReader,
+  ImageUploader,
+  UploadProblem,
+  UploadRequest,
+  UploadResult,
+} from '@magnest-ext/core';
+import { bearer, problemCode, TOKEN_TIMEOUT_MS, trackedClient } from './requests';
+
+/** An upload sends the whole image; a slow home connection may need this long for a large one. */
+export const UPLOAD_TIMEOUT_MS = 120_000;
+
+type Client = ReturnType<typeof trackedClient>['client'];
+
+/**
+ * What an app token may do with magnest-core's collections and images (`collections:read`, `images:write`):
+ * `GET /api/v1/collection-names`, `POST /api/v1/collections`, `GET /api/v1/images/limits` and `POST /api/v1/images`.
+ * The token goes only in the `Authorization` header; requests carry no cookies (`trackedClient`).
+ */
+export class HttpSavingApi implements CollectionsApi, ImageLimitsReader, ImageUploader {
+  constructor(private readonly fetchFn: typeof fetch = (...args) => fetch(...args)) {}
+
+  listNames(origin: string, token: string): Promise<CallResult<readonly CollectionName[]>> {
+    return this.call(origin, async (client) => {
+      const { data, response } = await client.GET('/api/v1/collection-names', {
+        headers: bearer(token),
+        signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
+      });
+      if (!data) return { ok: false, problem: callProblem(response.status) };
+      if (!Array.isArray(data) || !data.every(isCollectionName)) return { ok: false, problem: 'failed' };
+      return { ok: true, value: data.map(({ id, name }) => ({ id, name })) };
+    });
+  }
+
+  create(origin: string, token: string, name: string): Promise<CreateCollectionResult> {
+    return this.call(origin, async (client): Promise<CreateCollectionResult> => {
+      const { data, error, response } = await client.POST('/api/v1/collections', {
+        headers: bearer(token),
+        body: { name },
+        signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
+      });
+      if (data) return isCollectionName(data) ? { ok: true, value: { id: data.id, name: data.name } } : failed();
+      switch (problemCode(error)) {
+        case 'content.collection-name-invalid':
+          return { ok: false, problem: 'name-invalid' };
+        case 'content.collection-name-reserved':
+          return { ok: false, problem: 'name-reserved' };
+        case 'content.collection-name-taken':
+          return { ok: false, problem: 'name-taken' };
+        default:
+          return { ok: false, problem: callProblem(response.status) };
+      }
+    });
+  }
+
+  read(origin: string, token: string): Promise<CallResult<ImageLimits>> {
+    return this.call(origin, async (client) => {
+      const { data, response } = await client.GET('/api/v1/images/limits', {
+        headers: bearer(token),
+        signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
+      });
+      if (!data) return { ok: false, problem: callProblem(response.status) };
+      if (!isCount(data.maxFileSize) || !isCount(data.maxPixels)) return failed();
+      return { ok: true, value: { maxFileSize: data.maxFileSize, maxPixels: data.maxPixels } };
+    });
+  }
+
+  async upload(origin: string, token: string, request: UploadRequest, bytes: Uint8Array): Promise<UploadResult> {
+    const result = await this.call(
+      origin,
+      async (client): Promise<UploadResult | { ok: false; problem: CallProblem }> => {
+        const { data, error, response } = await client.POST('/api/v1/images', {
+          params: {
+            query: {
+              mode: request.mode,
+              duplicates: request.duplicates,
+              fileName: request.fileName,
+              screenshot: request.screenshot,
+              ...(request.collectionId === undefined ? {} : { collectionId: request.collectionId }),
+              ...(request.sourceUrl === undefined ? {} : { sourceUrl: request.sourceUrl }),
+            },
+            header: { 'Idempotency-Key': request.idempotencyKey },
+          },
+          headers: { ...bearer(token), 'Content-Type': 'application/octet-stream' },
+          // The generated type says string (OpenAPI `format: binary`); the file is sent as raw bytes.
+          body: bytes as unknown as string,
+          bodySerializer: (body: unknown) => body as BodyInit,
+          signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
+        });
+        if (data) {
+          if (response.status === 201 && typeof data.item?.id === 'string')
+            return { kind: 'saved', itemId: data.item.id };
+          if (typeof data.duplicateOf?.itemId === 'string')
+            return { kind: 'duplicate', itemId: data.duplicateOf.itemId };
+          return { kind: 'problem', problem: 'failed' };
+        }
+        return { kind: 'problem', problem: uploadProblem(response.status, error) };
+      },
+    );
+    return 'kind' in result ? result : { kind: 'problem', problem: result.problem };
+  }
+
+  private async call<T>(
+    origin: string,
+    run: (client: Client) => Promise<T | { ok: false; problem: CallProblem }>,
+  ): Promise<T | { ok: false; problem: CallProblem }> {
+    const { client, answered } = trackedClient(this.fetchFn, origin);
+    try {
+      return await run(client);
+    } catch {
+      return { ok: false, problem: answered() ? 'failed' : 'no-answer' };
+    }
+  }
+}
+
+const failed = () => ({ ok: false, problem: 'failed' }) as const;
+
+function callProblem(status: number): CallProblem {
+  return status === 401 ? 'token-invalid' : 'failed';
+}
+
+function uploadProblem(status: number, error: unknown): UploadProblem {
+  if (status === 401) return 'token-invalid';
+  switch (problemCode(error)) {
+    case 'storage.disk-full':
+      return 'disk-full';
+    case 'storage.image-too-large':
+    case 'storage.image-too-many-pixels':
+      return 'too-large';
+    case 'storage.image-unsupported':
+    case 'storage.image-heic':
+      return 'unsupported';
+    case 'storage.image-unreadable':
+      return 'unreadable';
+    case 'content.collection-not-found':
+      return 'collection-not-found';
+    case 'content.upload-in-progress':
+      return 'in-progress';
+    default:
+      return 'failed';
+  }
+}
+
+function isCollectionName(value: unknown): value is { id: string; name: string } {
+  if (typeof value !== 'object' || value === null) return false;
+  const fields = value as Record<string, unknown>;
+  return typeof fields['id'] === 'string' && typeof fields['name'] === 'string';
+}
+
+const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;

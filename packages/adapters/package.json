@@ -15,6 +15,7 @@
   },
   "devDependencies": {
     "@magnest-ext/testing": "workspace:*",
-    "@webext-core/fake-browser": "2.0.2"
+    "@webext-core/fake-browser": "2.0.2",
+    "fake-indexeddb": "6.2.9"
   }
 }

@@ -1,0 +1,8 @@
+/*
+ * The frame is as large as this box (frame.ts reports its size): the card at the top right of the page, with room
+ * around it for its shadow. Mockups: the popup 400 px wide, 12 px from the top and 24 px from the right.
+ */
+.frame {
+  width: 456px;
+  padding: 12px 24px 40px 32px;
+}

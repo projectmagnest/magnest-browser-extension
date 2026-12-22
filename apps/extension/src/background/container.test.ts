@@ -7,8 +7,11 @@ import {
   type ServerKeyPair,
 } from '@magnest-ext/testing';
 import { fakeBrowser } from '@webext-core/fake-browser';
+import { FakeImageTools } from '@magnest-ext/testing';
+import { IDBFactory } from 'fake-indexeddb';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
+import { FakeSavingBrowser } from '../test/fake-saving-browser';
 import { createBackground } from './container';
 
 const ORIGIN = 'http://127.0.0.1:59123';
@@ -49,6 +52,9 @@ const background = () =>
     crypto: globalThis.crypto,
     config: { platform: 'chrome', redirectUri: REDIRECT_URI },
     now: () => Date.now(),
+    indexedDB: new IDBFactory(),
+    savingBrowser: new FakeSavingBrowser(),
+    images: new FakeImageTools(),
   });
 
 /** What the server's page does when the user presses "Connect": back to the extension with a code and the state. */

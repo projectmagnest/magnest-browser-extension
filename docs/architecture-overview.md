@@ -52,7 +52,9 @@ Hexagonal layers per feature folder (`connecting`, later `saving-images` and `qu
 flowchart LR
   popup[Toolbar popup] -- messages --> bg[Background service worker]
   options[Settings / connect page] -- messages --> bg
-  inpage["In-page UI (planned, Shadow DOM)"] -. messages .-> bg
+  inpage["Save popup (extension page in a frame on the web page)"] -- messages, port --> bg
+  bg -. injects after the click .-> frame[save-frame content script]
+  frame -. places .-> inpage
   bg --> server[(Magnest server)]
   bg --> storage[(storage.local, storage.session, IndexedDB)]
   options -. sign-in window .-> server
@@ -61,13 +63,14 @@ flowchart LR
 - **The background service worker owns all state and is the only part that talks to the server.** UI code calls it
   through typed messages ([messaging](apps/extension/messaging.md)) and caches answers with TanStack Query.
 - Chrome stops the service worker when it is idle, so nothing lives only in memory: everything is in
-  `storage.local` (later IndexedDB for the queue) and listeners are registered synchronously at start.
+  `storage.local`, `storage.session` and IndexedDB (images waiting for the user's choice, later the queue), and
+  listeners are registered synchronously at start.
 - Calls that need the user's click (the permission prompt) and the sign-in window (`launchWebAuthFlow`, which must
   outlive a stopped service worker) run in the UI page itself (`ExtensionServices`). The page shows the server's own
   sign-in page; the background exchanges the code and keeps the token.
-- In-page UI (save popup, saved message) will be injected on demand after a right-click (`activeTab` +
-  `scripting`), never through a content script on every page, and rendered in a Shadow DOM
-  ([in-page UI](packages/ui/shadow-dom.md)).
+- In-page UI (save popup, saved message) is the extension page `save-popup.html` in a frame, placed on the page
+  after a right-click by a tiny content script injected then (`activeTab` + `scripting`), never through a content
+  script on every page ([in-page UI](apps/extension/in-page-ui.md)).
 
 ## Main decisions
 

@@ -13,6 +13,14 @@
   color: var(--warning);
 }
 
+.danger {
+  background: var(--danger-soft);
+}
+
+.danger .icon {
+  color: var(--danger);
+}
+
 .body {
   min-width: 0;
   display: flex;

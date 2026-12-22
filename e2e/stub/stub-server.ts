@@ -23,6 +23,31 @@ export interface MagnestStub extends StubServer {
   readonly revokedTokens: string[];
   /** The identity key, base64url (as in `server/info`). */
   readonly publicKey: string;
+  /** The user's collections, newest addition first (`collection-names`); `POST /collections` adds to the front. */
+  readonly collections: Schemas['CollectionName'][];
+  /** `GET /api/v1/images/limits`; change it to refuse images. */
+  limits: Schemas['ImageLimits'];
+  /** Every `POST /api/v1/images` request, also repeats. */
+  readonly uploads: StubUpload[];
+  /** The saved images. */
+  readonly items: StubItem[];
+}
+
+export interface StubUpload {
+  readonly query: Record<string, string>;
+  readonly idempotencyKey: string | undefined;
+  readonly contentType: string | undefined;
+  readonly bytes: Buffer;
+}
+
+export interface StubItem {
+  readonly id: string;
+  readonly collectionId: string | undefined;
+  readonly mode: string;
+  readonly fileName: string | undefined;
+  readonly sourceUrl: string | undefined;
+  readonly screenshot: boolean;
+  readonly bytes: Buffer;
 }
 
 export interface StubOptions {
@@ -60,6 +85,11 @@ export async function startMagnestStub(options: StubOptions = {}): Promise<Magne
   const codes = new Map<string, IssuedCode>();
   const validTokens = new Set<string>();
   const revokedTokens: string[] = [];
+  const collections: Schemas['CollectionName'][] = [];
+  const uploads: StubUpload[] = [];
+  const items: StubItem[] = [];
+  /** Idempotency: the first answer per key is given again (API 1.1.0). */
+  const answered = new Map<string, { status: number; value: Schemas['ImageUploadResult'] }>();
   const info: Schemas['ServerInfo'] = {
     apiVersion: '1.1.0',
     serverVersion: '0.2.0',
@@ -120,6 +150,44 @@ export async function startMagnestStub(options: StubOptions = {}): Promise<Magne
         response.writeHead(204).end();
         return;
       }
+      case 'GET /api/v1/collection-names': {
+        if (!authorized(request, response)) return;
+        json(response, 200, collections);
+        return;
+      }
+      case 'POST /api/v1/collections': {
+        if (!authorized(request, response)) return;
+        const { name } = (await body(request)) as Schemas['CollectionDetails'];
+        const trimmed = name.trim();
+        if (['unsorted', 'magpie'].includes(trimmed.toLowerCase())) {
+          problem(response, 422, 'content.collection-name-reserved');
+          return;
+        }
+        if (collections.some((c) => c.name.toLowerCase() === trimmed.toLowerCase())) {
+          problem(response, 409, 'content.collection-name-taken');
+          return;
+        }
+        const collection: Schemas['Collection'] = {
+          id: uuid(),
+          name: trimmed,
+          imageCount: 0,
+          newestImages: [],
+          createdAt: new Date().toISOString(),
+        };
+        collections.unshift({ id: collection.id, name: collection.name });
+        json(response, 201, collection);
+        return;
+      }
+      case 'GET /api/v1/images/limits': {
+        if (!authorized(request, response)) return;
+        json(response, 200, stub.limits);
+        return;
+      }
+      case 'POST /api/v1/images': {
+        if (!authorized(request, response)) return;
+        await upload(request, response, url);
+        return;
+      }
       case 'GET /':
         response.writeHead(200, { 'content-type': 'text/html' });
         response.end('<!doctype html><title>Magnest</title><h1>Library</h1>');
@@ -129,6 +197,67 @@ export async function startMagnestStub(options: StubOptions = {}): Promise<Magne
         return;
       }
     }
+  };
+
+  const authorized = (request: IncomingMessage, response: ServerResponse): boolean => {
+    if (validTokens.has(tokenOf(request))) return true;
+    problem(response, 401, 'auth.token-invalid');
+    return false;
+  };
+
+  const upload = async (request: IncomingMessage, response: ServerResponse, url: URL) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of request) chunks.push(chunk as Buffer);
+    const bytes = Buffer.concat(chunks);
+    const query = Object.fromEntries(url.searchParams);
+    const key = request.headers['idempotency-key'];
+    const idempotencyKey = typeof key === 'string' ? key : undefined;
+    const contentType = request.headers['content-type'];
+    uploads.push({ query, idempotencyKey, contentType, bytes });
+    const previous = idempotencyKey ? answered.get(idempotencyKey) : undefined;
+    // "Save anyway" repeats the key with duplicates=save after a duplicate answer: that one is saved.
+    if (previous && !(previous.value.duplicateOf && query['duplicates'] === 'save')) {
+      response.setHeader('Idempotent-Replayed', 'true');
+      json(response, previous.status, previous.value);
+      return;
+    }
+    if (bytes.length > stub.limits.maxFileSize) {
+      problem(response, 422, 'storage.image-too-large');
+      return;
+    }
+    const collectionId = query['collectionId'];
+    if (collectionId && !collections.some((c) => c.id === collectionId)) {
+      problem(response, 404, 'content.collection-not-found');
+      return;
+    }
+    const same = items.find((item) => item.bytes.equals(bytes));
+    let answer: { status: number; value: Schemas['ImageUploadResult'] };
+    if (same && query['duplicates'] !== 'save') {
+      answer = { status: 200, value: { duplicateOf: { itemId: same.id, savedAt: new Date().toISOString() } } };
+    } else {
+      const item: StubItem = {
+        id: uuid(),
+        collectionId,
+        mode: query['mode'] ?? '',
+        fileName: query['fileName'],
+        sourceUrl: query['sourceUrl'],
+        screenshot: query['screenshot'] === 'true',
+        bytes,
+      };
+      items.push(item);
+      const image: Schemas['GridImage'] = {
+        id: item.id,
+        width: 1,
+        height: 1,
+        format: 'png',
+        animated: false,
+        animatedPreview: false,
+        savedAt: new Date().toISOString(),
+      };
+      answer = { status: 201, value: { item: image } };
+    }
+    if (idempotencyKey) answered.set(idempotencyKey, answer);
+    json(response, answer.status, answer.value);
   };
 
   const exchange = (response: ServerResponse, request: Schemas['AppTokenRequest']) => {
@@ -158,8 +287,22 @@ export async function startMagnestStub(options: StubOptions = {}): Promise<Magne
       problem(response, 500, 'internal');
     });
   });
-  const stub = await listen(server, options.port);
-  return { ...stub, validTokens, revokedTokens, publicKey: key.publicKey };
+  const listening = await listen(server, options.port);
+  const stub: MagnestStub = {
+    ...listening,
+    validTokens,
+    revokedTokens,
+    publicKey: key.publicKey,
+    collections,
+    limits: { maxFileSize: 35_000_000, maxPixels: 100_000_000 },
+    uploads,
+    items,
+  };
+  return stub;
+}
+
+function uuid(): string {
+  return crypto.randomUUID();
 }
 
 /**

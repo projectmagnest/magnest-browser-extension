@@ -27,10 +27,13 @@ packages report only. Raise thresholds when the code allows, never lower them. H
 
 `tooling/scripts/check-extension.mjs` on `.output/chrome-mv3` and `.output/edge-mv3`:
 
-- Manifest V3; `permissions` only from the allow-list (`storage`, `alarms`, `contextMenus`, `activeTab`,
+- Manifest V3; `permissions` only from the allow-list (`storage`, `identity`, `alarms`, `contextMenus`, `activeTab`,
   `scripting`); `optional_host_permissions` only `http://*/*`, `https://*/*`.
+- `web_accessible_resources` only `save-popup.html`, for `http://*/*` and `https://*/*`, with `use_dynamic_url`
+  ([in-page UI](../../apps/extension/docs/in-page-ui.md)).
 - No `host_permissions`, no declared `content_scripts`, no `content_security_policy`, no `externally_connectable`.
-- No remote code: no script loaded from `http(s)`, no remote `import()` / `importScripts`, no `eval(`.
-- Size budget: package ≤ 1.5 MB, JavaScript ≤ 450 kB (now about 620 kB and 330 kB).
+- No remote code: no script loaded from `http(s)`, no remote `import()` / `importScripts`, no `eval(`, and no
+  `magnestE2E` (the test hook exists only in the E2E build).
+- Size budget: package ≤ 1.5 MB, JavaScript ≤ 450 kB (now about 720 kB and 419 kB).
 
 Why: [manifest and permissions](../../apps/extension/docs/manifest-and-permissions.md).

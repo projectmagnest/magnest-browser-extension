@@ -1,5 +1,5 @@
 import { browser } from 'wxt/browser';
-import { backgroundClient } from '../messaging';
+import { backgroundClient, SAVE_PORT_PREFIX } from '../messaging';
 import type { ExtensionServices } from './services';
 
 export const realServices: ExtensionServices = {
@@ -20,5 +20,21 @@ export const realServices: ExtensionServices = {
   },
   closePopup: () => {
     window.close();
+  },
+  connectSave: (id) => {
+    let open = true;
+    let port: ReturnType<typeof browser.runtime.connect> | undefined;
+    const connect = () => {
+      port = browser.runtime.connect({ name: `${SAVE_PORT_PREFIX}${id}` });
+      // The service worker stopped: connect again, so a later page close still cancels the save.
+      port.onDisconnect.addListener(() => {
+        if (open) connect();
+      });
+    };
+    connect();
+    return () => {
+      open = false;
+      port?.disconnect();
+    };
   },
 };

@@ -1,11 +1,11 @@
 ---
 name: ui-implementation
-description: How to build UI in magnest-browser-extension - toolbar popup, settings/connect page, in-page UI (save popup, saved message) in a Shadow DOM, feature folders, TanStack Query over the background, ExtensionServices, packages/ui components on PRD tokens, CSS Modules, texts and voice, keyboard and accessibility, matching the PRD mockups. Use when adding or changing anything the user sees.
+description: How to build UI in magnest-browser-extension - toolbar popup, settings/connect page, in-page UI (save popup, saved message) as an extension page in a frame, feature folders, TanStack Query over the background, ExtensionServices, packages/ui components on PRD tokens, CSS Modules, texts and voice, keyboard and accessibility, matching the PRD mockups. Use when adding or changing anything the user sees.
 ---
 
 # UI implementation
 
-Reference: `apps/extension/docs/structure.md`, `packages/ui/docs/index.md`, `packages/ui/docs/shadow-dom.md`,
+Reference: `apps/extension/docs/structure.md`, `apps/extension/docs/in-page-ui.md`, `packages/ui/docs/index.md`,
 `apps/extension/docs/i18n.md`. Mockups: PRD `design/screens/browser-extension/*.html` (open them in a browser or
 read their HTML); UI kit: PRD `design/ui-kit.md`.
 
@@ -33,8 +33,10 @@ read their HTML); UI kit: PRD `design/ui-kit.md`.
   colour without a token: nearest token, noted in the module docs.
 - CSS Modules, class names through `styles['name']`. Base styles are scoped to `.mn-root`.
 - Popup width 380 px, as in the toolbar mockups. Full pages use `PanelPage` (520 px card).
-- In-page UI: Shadow DOM via WXT `createShadowRootUi`, injected on demand; fonts added to the document once; never
-  style the host page (`packages/ui/docs/shadow-dom.md`).
+- In-page UI: the extension page `save-popup.html` in a frame that the runtime content script `save-frame` places
+  on the page after the click (`apps/extension/docs/in-page-ui.md`). Build it like any page (`mountPage(page,
+{frame: true})`, transparent background); it reports its size with `useFrameSize` and closes with `closeFrame`.
+  Never style the host page; keep the content script tiny (no React).
 
 ## Texts
 

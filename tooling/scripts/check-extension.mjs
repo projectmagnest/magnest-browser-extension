@@ -13,6 +13,8 @@ const targets = ['chrome-mv3', 'edge-mv3'];
 const ALLOWED_PERMISSIONS = new Set(['storage', 'identity', 'alarms', 'contextMenus', 'activeTab', 'scripting']);
 const ALLOWED_OPTIONAL_PERMISSIONS = new Set([]);
 const ALLOWED_OPTIONAL_HOSTS = new Set(['http://*/*', 'https://*/*']);
+// The only page web pages may load: the save popup's frame (apps/extension/docs/in-page-ui.md), through a URL that changes per session.
+const ALLOWED_WEB_ACCESSIBLE = { resources: ['save-popup.html'], matches: ['http://*/*', 'https://*/*'] };
 const BUDGET_TOTAL_BYTES = 1_500_000;
 const BUDGET_JS_BYTES = 450_000;
 
@@ -21,6 +23,8 @@ const REMOTE_CODE = [
   { pattern: /\bimportScripts\(\s*["'`]https?:/, what: 'importScripts from the network' },
   { pattern: /\bimport\(\s*["'`]https?:/, what: 'dynamic import from the network' },
   { pattern: /\beval\(/, what: 'eval()' },
+  // The E2E test hook (src/background/index.ts) exists in `--mode e2e` builds only.
+  { pattern: /magnestE2E/, what: 'the E2E test hook' },
 ];
 
 const problems = [];
@@ -54,6 +58,18 @@ for (const target of targets) {
   }
   if ((manifest.content_scripts ?? []).length > 0) {
     fail('declared content_scripts need host access to every page; inject on demand with activeTab instead');
+  }
+  for (const entry of manifest.web_accessible_resources ?? []) {
+    const same = (a = [], b = []) => a.length === b.length && a.every((item, i) => item === b[i]);
+    if (
+      !same(entry.resources, ALLOWED_WEB_ACCESSIBLE.resources) ||
+      !same(entry.matches, ALLOWED_WEB_ACCESSIBLE.matches) ||
+      entry.use_dynamic_url !== true
+    ) {
+      fail(
+        `web_accessible_resources entry ${JSON.stringify(entry)} is not allowed (only save-popup.html, dynamic URL)`,
+      );
+    }
   }
   if (manifest.content_security_policy) fail('do not relax the default content security policy');
   if (manifest.externally_connectable) fail('externally_connectable is not allowed');
