@@ -19,6 +19,7 @@ apps/extension
     │   ├── index.ts       public surface: the only file other code imports
     │   ├── <Name>Page.tsx / <Name>.tsx  pages and components, CSS Modules next to them
     │   ├── api.ts         TanStack Query hooks over BackgroundApi
+    │   ├── messages.ts    (connecting) outcome → text key, shared by its pages
     │   └── *.test.tsx     component tests next to the code
     ├── i18n/              i18next setup, locales/en/common.json
     └── test/              Vitest setup, FakeServices, renderPage()

@@ -1,6 +1,7 @@
+import { serverInfo } from '@magnest-ext/testing/fakes';
 import { combineAnswers, type OriginAnswer } from './probe';
 
-const info = { apiVersion: '1.0.0', serverVersion: '0.1.0', installationType: 'home' } as const;
+const info = serverInfo();
 const magnest: OriginAnswer = { kind: 'magnest', info };
 
 describe('EXT-CONN-1: combining the answers of an address', () => {

@@ -18,3 +18,12 @@
   justify-content: center;
   background: var(--bg);
 }
+
+.wide {
+  width: 720px;
+}
+
+/* A long page (settings) starts at the top instead of the middle. */
+.top {
+  align-items: flex-start;
+}

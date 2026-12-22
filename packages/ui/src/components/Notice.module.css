@@ -1,0 +1,34 @@
+.notice {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--warning-soft);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.icon {
+  display: flex;
+  color: var(--warning);
+}
+
+.body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* Links in a notice: quiet buttons without their side padding. */
+.actions button {
+  min-height: 0;
+  padding: 0;
+}

@@ -25,5 +25,8 @@ From magnest-core's [API compatibility](https://github.com/projectmagnest/magnes
 - The API only grows; breaking changes are rare exceptions.
 - The extension reads `apiVersion` when it connects (`GET /api/v1/server/info`). A version difference alone never
   blocks the user: if the server is too old for a feature, only that feature is off, with a short explanation.
+- One exception: connecting needs API **1.1.0** (the connect flow and the identity proof, CORE-AUTH-7). An older
+  server gets "This Magnest server is too old for the extension" before any sign-in page
+  ([connecting](../../../packages/core/docs/connecting.md#minimum-server)).
 - When the extension needs a newer endpoint, check the server's `apiVersion` before offering the feature, and keep
   the queue safe: queued saves are never lost because of a version difference.

@@ -6,13 +6,16 @@ React components and styles from the PRD's [UI kit](https://github.com/projectma
 and, later, the in-page UI. Presentational only: no texts, no data, no i18n, no core (rule R6). Texts come in as
 props.
 
-| Component    | Use                                                                              |
-| ------------ | -------------------------------------------------------------------------------- |
-| `Button`     | Primary / secondary / quiet / danger buttons, 44 px (36 px `small`)              |
-| `TextField`  | Label, 44 px input, hint or error (`aria-invalid`, `aria-describedby`)           |
-| `Logo`       | The temporary mark and the product name; `small` for the toolbar popup           |
-| `PanelPage`  | A full page with one centered 520 px card (connect, connected, settings mockups) |
-| `StatusLine` | Coloured dot with a bold line and a muted line (toolbar popup states)            |
+| Component    | Use                                                                                                            |
+| ------------ | -------------------------------------------------------------------------------------------------------------- |
+| `Button`     | Primary / secondary / quiet / danger buttons, 44 px (36 px `small`)                                            |
+| `TextField`  | Label, 44 px input, hint or error (`aria-invalid`, `aria-describedby`)                                         |
+| `Logo`       | The temporary mark and the product name; `small` for the toolbar popup                                         |
+| `PanelPage`  | A full page with one centered 520 px card (connect, connected mockups); `wide`: 720 px, top-aligned (settings) |
+| `StatusLine` | Coloured dot with a bold line and a muted line (toolbar popup states)                                          |
+| `Icon`       | Line icons: `arrow-up`, `arrow-down`, `trash`, `settings`, `check-circle`, `info`; decorative (`aria-hidden`)  |
+| `IconButton` | 36 px button with an icon; the label (prop) is its accessible name and tooltip                                 |
+| `Notice`     | Warning box with an icon, text and actions (local-address hint)                                                |
 
 `Button` and `TextField` are taken from magnest-core's web app, so both look the same.
 

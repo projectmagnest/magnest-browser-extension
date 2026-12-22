@@ -40,10 +40,13 @@ Before writing code, read: the PRD story (https://github.com/projectmagnest/magn
 ## Rules to remember
 
 - The background is the only part that talks to the server and owns all state; persist everything.
-- Never send the access token or an image before the server proved its identity (EXT-CONN-4, once built).
+- Never send the access token or an image before the server proved its identity: get the origin from
+  `ResolveServer.first()` (proven, in-memory per worker run), never from the address list directly (EXT-CONN-4).
+- The token stays in the background (`storage.local`); pages get `ConnectionState`, which has no token.
 - Queue: an image leaves the queue only after the server confirmed it; each queued image has its own id for
   idempotency (EXT-QUEUE-3).
-- A version difference with the server never blocks the user; only the missing feature is off.
+- A version difference with the server never blocks the user; only the missing feature is off. Exception:
+  connecting needs API 1.1.0 (`MIN_API_VERSION`).
 - No remote code, no `eval`, no new permission without the user's agreement.
 
 ## Keep in sync

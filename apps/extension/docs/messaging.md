@@ -9,16 +9,35 @@ settings, later the in-page UI) ask it through one typed interface.
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/messaging/protocol.ts`   | `BackgroundApi`: every operation UI code may ask for. `ProtocolMap`: the same as messages                                                                                                       |
 | `src/messaging/messaging.ts`  | `backgroundClient` (UI side, `sendMessage`) and `serveBackgroundApi` (background side, `onMessage`), built on [@webext-core/messaging](https://webext-core.aklinker1.io/messaging/installation) |
-| `src/background/container.ts` | `createBackgroundApi(deps)`: the real implementation, wiring adapters into core use cases                                                                                                       |
+| `src/background/container.ts` | `createBackground(deps)`: `api` (the real implementation, wiring adapters into core use cases) and `retryRevocations` (run at each worker start)                                                |
 | `src/app/services.ts`         | `ExtensionServices`: `background` plus the browser calls that must run in the page                                                                                                              |
 
 ## Adding an operation
 
 1. Add it to `BackgroundApi` and `ProtocolMap` (one argument at most, plain JSON data in and out: no classes,
    `Date`, `Map` or functions, because messages are serialized).
-2. Answer it in `serveBackgroundApi` and implement it in `createBackgroundApi` by calling a core use case.
+2. Answer it in `serveBackgroundApi` and implement it in `createBackground` by calling a core use case.
 3. Add it to `FakeServices` (`src/test/fake-services.ts`) and a hook in the feature's `api.ts`.
 4. Test: the use case (unit), the wiring (`container.test.ts`, integration), the page (component), the flow (E2E).
+
+## Operations
+
+| Operation                                                        | Use case                                        | Used by                       |
+| ---------------------------------------------------------------- | ----------------------------------------------- | ----------------------------- |
+| `getConnectionState`                                             | `GetConnectionState` (stored state, no network) | settings, popup (first paint) |
+| `checkConnection`                                                | `CheckConnection`                               | settings, popup               |
+| `startConnect(address)`, `startSignInAgain`                      | `StartConnecting`, `StartSigningInAgain`        | connect page, account section |
+| `finishConnect(result)`                                          | `FinishConnecting`                              | after the sign-in window      |
+| `addAddress`, `removeAddress`, `moveAddress`, `dismissLocalHint` | `manage-addresses.ts`                           | settings                      |
+| `signOut`, `changeServer({confirmed})`                           | `SignOut`, `ChangeServer`                       | settings                      |
+
+## The sign-in window
+
+`launchWebAuthFlow` runs in the page (`ExtensionServices.launchSignInWindow`), not in the background: the service
+worker may stop while the user signs in, and the page stays open. The background keeps the flow's secrets in
+`storage.session` between `startConnect` and `finishConnect`. Any error of the window (closed, page did not load) is
+reported as `closed` and shown as "Connecting was cancelled". The redirect URI is
+`browser.identity.getRedirectURL()` (`https://<extension id>.chromiumapp.org/`).
 
 ## Why
 

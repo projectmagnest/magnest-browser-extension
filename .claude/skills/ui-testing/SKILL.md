@@ -21,6 +21,9 @@ skill.
   with typed answers (`Schemas[...]`) as stories need, and close servers at the end of the test.
 - Role-based locators, web-first assertions (`await expect(locator).toBeVisible()`), `expect.poll` for state
   outside the page. Never `waitForTimeout` in tests.
+- Connecting: the sign-in window of `launchWebAuthFlow` is a normal page in Playwright. Use `startConnecting` /
+  `connectToStub` from `fixtures/extension.ts`; wait for a non-extension page, then `waitForURL` on the server's
+  host (core's `/connect` first goes to its sign-in page). The core suite signs in on core's own pages.
 - Playwright cannot click the toolbar button, the context menu or browser prompts: test the popup as a page, and
   the code behind menus and badges with component or integration tests. Name such gaps in the report.
 
@@ -47,10 +50,13 @@ Tests do not show whether a page looks right. For any visible change:
    pnpm screenshot options.html <scratchpad>/shots                 # desktop 1280 and narrow 420
    pnpm screenshot options.html <scratchpad>/shots --type localhost:1   # a state after typing + Enter
    pnpm screenshot popup.html <scratchpad>/shots
+   pnpm screenshot options.html <scratchpad>/shots --connected     # connected to a stub first (settings, popup)
    ```
-   For a state that needs a server, start one first (a stub from a small script, or magnest-core) and type its
-   address. For flows the script cannot reach, write a short Playwright script in the scratchpad using
-   `e2e/fixtures/extension.ts`'s `extensionPath`.
+   For flows the script cannot reach (an error after connecting, "You are connected"), write a throwaway spec
+   `e2e/specs/stub/zz-shot.spec.ts` that calls `page.screenshot({ path: '<scratchpad>/...' })`, run it by path
+   (`pnpm --filter @magnest-ext/e2e exec playwright test specs/stub/zz-shot.spec.ts`) and delete it. Scripts in
+   the scratchpad itself cannot import `@playwright/test`. Mockups: screenshot them with `chromium.launch()` from a
+   temporary `.mjs` inside `e2e/` (deleted afterwards).
 3. Open the PNGs with the Read tool and compare with the PRD mockup of that screen
    (`../magnest-docs/design/screens/browser-extension/<screen>.html`; screenshot it with Playwright if needed):
    layout, spacing, colours, texts, states, focus.

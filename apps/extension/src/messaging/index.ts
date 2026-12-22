@@ -1,2 +1,2 @@
 export { backgroundClient, serveBackgroundApi } from './messaging';
-export type { BackgroundApi } from './protocol';
+export type { AddressMove, BackgroundApi } from './protocol';

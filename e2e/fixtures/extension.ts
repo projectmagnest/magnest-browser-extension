@@ -55,3 +55,25 @@ export async function openedPage(context: BrowserContext, url: string): Promise<
 }
 
 export { expect } from '@playwright/test';
+
+/**
+ * EXT-CONN-1: types the address on the connect page and presses Connect; returns the server's sign-in window
+ * (opened by `chrome.identity.launchWebAuthFlow`) once it appears.
+ */
+export async function startConnecting(page: Page, address: string): Promise<Page> {
+  const context = page.context();
+  // The first page the window shows may be the server's sign-in page, and it may still be blank when it opens.
+  const signInWindow = context.waitForEvent('page', (opened) => !opened.url().startsWith('chrome-extension://'));
+  await page.getByRole('textbox', { name: 'Server address' }).fill(address);
+  await page.getByRole('button', { name: 'Connect' }).click();
+  const window = await signInWindow;
+  await window.waitForURL((url) => url.host === address);
+  return window;
+}
+
+/** EXT-CONN-1: connects through a stub server's connect page and waits for "You are connected". */
+export async function connectToStub(page: Page, address: string): Promise<void> {
+  const window = await startConnecting(page, address);
+  await window.getByRole('link', { name: 'Connect' }).click();
+  await expect(page.getByRole('heading', { name: 'You are connected' })).toBeVisible();
+}

@@ -10,7 +10,7 @@ const output = join(root, 'apps/extension/.output');
 const targets = ['chrome-mv3', 'edge-mv3'];
 
 // Every permission must have a reason in apps/extension/docs/manifest-and-permissions.md.
-const ALLOWED_PERMISSIONS = new Set(['storage', 'alarms', 'contextMenus', 'activeTab', 'scripting']);
+const ALLOWED_PERMISSIONS = new Set(['storage', 'identity', 'alarms', 'contextMenus', 'activeTab', 'scripting']);
 const ALLOWED_OPTIONAL_PERMISSIONS = new Set([]);
 const ALLOWED_OPTIONAL_HOSTS = new Set(['http://*/*', 'https://*/*']);
 const BUDGET_TOTAL_BYTES = 1_500_000;

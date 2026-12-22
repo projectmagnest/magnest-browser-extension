@@ -39,12 +39,12 @@ The rules are enforced by dependency-cruiser: [architecture rules](tooling/archi
 
 Hexagonal layers per feature folder (`connecting`, later `saving-images` and `queue`, named as the PRD features):
 
-| Folder         | Contains                                                                           | May use             |
-| -------------- | ---------------------------------------------------------------------------------- | ------------------- |
-| `domain/`      | Value objects, pure rules (address parsing, combining answers)                     | `shared/`           |
-| `ports/`       | Interfaces the use cases need from outside (`ServerInfoReader`, `ConnectionStore`) | `domain/`           |
-| `application/` | Use cases (`ProbeServer`, `GetConnectionState`): one class, one `run`              | `domain/`, `ports/` |
-| `index.ts`     | The feature's public surface                                                       | —                   |
+| Folder         | Contains                                                                       | May use             |
+| -------------- | ------------------------------------------------------------------------------ | ------------------- |
+| `domain/`      | Value objects, pure rules (address parsing, combining answers)                 | `shared/`           |
+| `ports/`       | Interfaces the use cases need from outside (`ServerInfoReader`, `AppTokenApi`) | `domain/`           |
+| `application/` | Use cases (`StartConnecting`, `CheckConnection`): one class, one `run`         | `domain/`, `ports/` |
+| `index.ts`     | The feature's public surface                                                   | —                   |
 
 ## Runtime parts
 
@@ -54,14 +54,17 @@ flowchart LR
   options[Settings / connect page] -- messages --> bg
   inpage["In-page UI (planned, Shadow DOM)"] -. messages .-> bg
   bg --> server[(Magnest server)]
-  bg --> storage[(storage.local, IndexedDB)]
+  bg --> storage[(storage.local, storage.session, IndexedDB)]
+  options -. sign-in window .-> server
 ```
 
 - **The background service worker owns all state and is the only part that talks to the server.** UI code calls it
   through typed messages ([messaging](apps/extension/messaging.md)) and caches answers with TanStack Query.
 - Chrome stops the service worker when it is idle, so nothing lives only in memory: everything is in
   `storage.local` (later IndexedDB for the queue) and listeners are registered synchronously at start.
-- Calls that need the user's click (the permission prompt) run in the UI page itself (`ExtensionServices`).
+- Calls that need the user's click (the permission prompt) and the sign-in window (`launchWebAuthFlow`, which must
+  outlive a stopped service worker) run in the UI page itself (`ExtensionServices`). The page shows the server's own
+  sign-in page; the background exchanges the code and keeps the token.
 - In-page UI (save popup, saved message) will be injected on demand after a right-click (`activeTab` +
   `scripting`), never through a content script on every page, and rendered in a Shadow DOM
   ([in-page UI](packages/ui/shadow-dom.md)).
@@ -82,7 +85,7 @@ flowchart LR
 
 | Needed for                                                           | Core story                | State in core  |
 | -------------------------------------------------------------------- | ------------------------- | -------------- |
-| Address check (walking slice)                                        | `GET /api/v1/server/info` | Built          |
-| Signing in, access token (EXT-CONN-1)                                | CORE-AUTH-7               | Not built      |
-| Server identity proof (EXT-CONN-4)                                   | CORE-AUTH-7               | Not built      |
+| Address check                                                        | `GET /api/v1/server/info` | Built          |
+| Signing in, access token (EXT-CONN-1, 5)                             | CORE-AUTH-7 (API 1.1.0)   | Built, used    |
+| Server identity proof (EXT-CONN-4)                                   | CORE-AUTH-7 (API 1.1.0)   | Built, used    |
 | Saving images with an idempotency id, collections, limits, save mode | CORE-IMG, CORE-COL        | Built in parts |

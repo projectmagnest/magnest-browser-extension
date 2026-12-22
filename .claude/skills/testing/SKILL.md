@@ -25,10 +25,14 @@ Prove each acceptance criterion at the lowest level that can prove it.
 - Names carry the story id: `describe('EXT-CONN-1: ...')` or `it('EXT-CONN-2: ...')`. Behaviour sentences in
   plain English. Given / when / then as blank-line separated blocks.
 - **Fakes over mocks.** Core ports: fakes in `packages/testing/src/fakes/` (add one per new port; they record
-  calls). Pages: `FakeServices` (`apps/extension/src/test/fake-services.ts`) via `renderPage(<Page />, services)`.
+  calls). Core tests import `@magnest-ext/testing/fakes` (no DOM or MSW types: core has none); keep that entry free
+  of them. `fakeConnectingWorld()` wires all connecting fakes. Pages: `FakeServices` (`apps/extension/src/test/fake-services.ts`) via `renderPage(<Page />, services)`:
+  set `services.answers.*`; results that carry a state become the current state, as in the real background;
+  `serverSignedOut` makes the next check find the extension signed out.
   `vi.mock` only when nothing else works, with a comment why.
 - **HTTP**: MSW `setupServer` from `msw/node`, handlers from `coreApi(origin)` in `@magnest-ext/testing` (typed with
-  `Schemas`; add endpoints there). `server.listen({ onUnhandledFrame: 'error' })`. Failures: `HttpResponse.error()`,
+  `Schemas`; add endpoints there). `server.listen({ onUnhandledFrame: 'error' })`. Signatures: a real key from
+  `createServerKeyPair()`; the background test runs the whole connect flow with it. Failures: `HttpResponse.error()`,
   status codes, HTML bodies, `delay()` for timeouts.
 - **Browser APIs**: `fakeBrowser` from `@webext-core/fake-browser`; `fakeBrowser.reset()` in `beforeEach`; pass
   `fakeBrowser.storage.local` etc. into adapters.

@@ -31,6 +31,43 @@ describe('EXT-CONN-1: reading server info', () => {
     expect(await read()).toEqual({ kind: 'magnest', info: serverInfo() });
   });
 
+  it('EXT-CONN-1, 4: reads setup state, the HTTPS rule and the identity key (API 1.1.0)', async () => {
+    const info = serverInfo({ setupOpen: true, httpsRequired: true });
+    server.use(coreApi(origin).serverInfo(info));
+
+    expect(await read()).toEqual({ kind: 'magnest', info });
+  });
+
+  it('EXT-CONN-1: reads a server older than API 1.1.0', async () => {
+    server.use(
+      http.get(`${origin}/api/v1/server/info`, () =>
+        HttpResponse.json({ apiVersion: '1.0.0', serverVersion: '0.1.0', installationType: 'home' }),
+      ),
+    );
+
+    expect(await read()).toEqual({
+      kind: 'magnest',
+      info: {
+        apiVersion: '1.0.0',
+        serverVersion: '0.1.0',
+        installationType: 'home',
+        setupOpen: false,
+        httpsRequired: false,
+      },
+    });
+  });
+
+  it('ignores an identity of an unknown kind', async () => {
+    server.use(
+      http.get(`${origin}/api/v1/server/info`, () =>
+        HttpResponse.json({ ...serverInfo(), identity: { algorithm: 'rsa', publicKey: 'x' } }),
+      ),
+    );
+
+    expect(await read()).toMatchObject({ kind: 'magnest', info: { apiVersion: '1.1.0' } });
+    expect(await read()).not.toHaveProperty('info.identity');
+  });
+
   it('says not Magnest for an HTML page', async () => {
     server.use(notMagnest(origin));
 

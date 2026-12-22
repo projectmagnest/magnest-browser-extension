@@ -11,7 +11,8 @@ export default defineConfig({
     name: '__MSG_extName__',
     description: '__MSG_extDescription__',
     default_locale: 'en',
-    permissions: ['storage'],
+    // identity: the server's sign-in page in a browser window (launchWebAuthFlow, EXT-CONN-1); no install warning.
+    permissions: ['storage', 'identity'],
     // Asked at runtime, from a click, for the addresses of the user's server only (EXT-CONN-1, 2).
     optional_host_permissions: ['http://*/*', 'https://*/*'],
     // E2E builds (`wxt build --mode e2e`) are granted the test servers on localhost up front, because Playwright

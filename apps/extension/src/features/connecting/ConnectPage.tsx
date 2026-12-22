@@ -1,49 +1,50 @@
-import { hostPermissionPattern, parseServerAddress, type ProbeOutcome } from '@magnest-ext/core';
-import { Button, Logo, PanelPage, StatusLine, TextField } from '@magnest-ext/ui';
-import { useState, type SubmitEvent } from 'react';
+import { hostPermissionPattern, parseServerAddress } from '@magnest-ext/core';
+import { Button, Logo, PanelPage, TextField } from '@magnest-ext/ui';
+import { useRef, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../../app';
-import { useProbeServer } from './api';
+import { useSignIn } from './api';
 import styles from './ConnectPage.module.css';
-
-type FieldError =
-  'empty' | 'invalid' | 'unsupported-scheme' | 'permissionDenied' | 'nothingAnswers' | 'notMagnest' | 'unexpected';
+import { useMessageText, signInMessage, type Message } from './messages';
 
 /**
- * EXT-CONN-1, first part: the user types the server's address, allows access to it, and the extension checks
- * that a Magnest server answers there. Signing in follows once magnest-core has CORE-AUTH-7.
- * Mockups: design/screens/browser-extension/connect.html, connect-error.html.
+ * EXT-CONN-1: the user types the server's address and allows access to it; the extension checks the server, opens
+ * its sign-in page, and is connected when the user confirms there. The address stays in the field on any error.
+ * Mockups: design/screens/browser-extension/connect.html, connect-error.html, connect-setup.html, connect-http.html.
  */
-export function ConnectPage() {
+export function ConnectPage({ onConnected }: { onConnected: (address: string) => void }) {
   const { t } = useTranslation();
-  const { requestHostPermission } = useServices();
-  const probe = useProbeServer();
+  const messageText = useMessageText();
+  const { requestHostPermission, background } = useServices();
+  const signIn = useSignIn();
   const [address, setAddress] = useState('');
-  const [error, setError] = useState<FieldError | undefined>();
-  const [found, setFound] = useState<Extract<ProbeOutcome, { kind: 'found' }> | undefined>();
+  const [error, setError] = useState<Message | undefined>();
+  // Set at once in the click: a second Enter while the permission prompt is open must not start a second sign-in.
+  const busy = useRef(false);
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setFound(undefined);
+    if (busy.current || signIn.phase !== 'idle') return;
     const parsed = parseServerAddress(address);
     if (!parsed.ok) {
-      setError(parsed.error);
+      setError(signInMessage({ kind: 'invalid-address', reason: parsed.error }));
       return;
     }
     setError(undefined);
     // The permission prompt must start in the click itself, before any await.
     const permission = requestHostPermission(hostPermissionPattern(parsed.value));
+    busy.current = true;
     void (async () => {
       try {
-        if (!(await permission)) {
-          setError('permissionDenied');
+        if (!(await permission.catch(() => false))) {
+          setError(signInMessage({ kind: 'permission-denied' }));
           return;
         }
-        const outcome = await probe.mutateAsync(parsed.value.text);
-        if (outcome.kind === 'found') setFound(outcome);
-        else setError(errorOf(outcome));
-      } catch {
-        setError('unexpected');
+        const result = await signIn.run(() => background.startConnect(parsed.value.text));
+        if (result.kind === 'connected') onConnected(parsed.value.text);
+        else setError(signInMessage(result.failure));
+      } finally {
+        busy.current = false;
       }
     })();
   };
@@ -63,34 +64,20 @@ export function ConnectPage() {
           autoFocus
           spellCheck={false}
           autoCapitalize="off"
-          error={error ? t(`connecting.errors.${error}`) : undefined}
+          error={error ? messageText(error) : undefined}
           onChange={(event) => {
             setAddress(event.target.value);
           }}
         />
         <p className={styles['hint']}>{t('connecting.permissionHint')}</p>
-        {found && (
-          <StatusLine
-            tone="ok"
-            title={t('connecting.found', { serverVersion: found.info.serverVersion, origin: found.origin })}
-            detail={t('connecting.signInNotYet')}
-          />
-        )}
-        <Button type="submit" block disabled={probe.isPending}>
-          {probe.isPending ? t('connecting.checking') : t('connecting.connect')}
+        <Button type="submit" block disabled={signIn.phase !== 'idle'}>
+          {signIn.phase === 'checking'
+            ? t('connecting.checking')
+            : signIn.phase === 'waiting'
+              ? t('connecting.waiting')
+              : t('connecting.connect')}
         </Button>
       </form>
     </PanelPage>
   );
-}
-
-function errorOf(outcome: Exclude<ProbeOutcome, { kind: 'found' }>): FieldError {
-  switch (outcome.kind) {
-    case 'invalid-address':
-      return outcome.reason;
-    case 'nothing-answers':
-      return 'nothingAnswers';
-    case 'not-magnest':
-      return 'notMagnest';
-  }
 }

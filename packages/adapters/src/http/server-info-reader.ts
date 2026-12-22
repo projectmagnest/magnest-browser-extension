@@ -1,51 +1,48 @@
-import type { OriginAnswer, ServerInfo, ServerInfoReader } from '@magnest-ext/core';
-import { createApiClient } from '@magnest-ext/api-client';
+import type { OriginAnswer, ServerIdentityKey, ServerInfo, ServerInfoReader } from '@magnest-ext/core';
+import { trackedClient } from './requests';
 
 /**
  * Reads `GET /api/v1/server/info` (public in magnest-core) to tell a Magnest server from anything else.
  * - no response (network error, refused, TLS error, timeout) → `no-answer`
  * - any response that is not a valid ServerInfo (other status, HTML, other JSON) → `not-magnest`
+ * Fields added in API 1.1.0 (`setupOpen`, `httpsRequired`, `identity`) are optional: older servers lack them.
  * Rules: packages/adapters/docs/http.md.
  */
 export class HttpServerInfoReader implements ServerInfoReader {
   constructor(private readonly fetchFn: typeof fetch = (...args) => fetch(...args)) {}
 
   async read(origin: string, options: { readonly timeoutMs: number }): Promise<OriginAnswer> {
-    // An object, not a `let`: the flag is set inside the fetch callback.
-    const progress = { answered: false };
-    const client = createApiClient(origin, {
-      fetch: async (request) => {
-        const response = await this.fetchFn(request);
-        progress.answered = true;
-        return response;
-      },
-    });
+    const { client, answered } = trackedClient(this.fetchFn, origin);
     try {
-      const { data } = await client.GET('/api/v1/server/info', {
-        signal: AbortSignal.timeout(options.timeoutMs),
-        // Never send cookies of a web session to an address the user has not confirmed yet.
-        credentials: 'omit',
-      });
-      return isServerInfo(data) ? { kind: 'magnest', info: toServerInfo(data) } : { kind: 'not-magnest' };
+      const { data } = await client.GET('/api/v1/server/info', { signal: AbortSignal.timeout(options.timeoutMs) });
+      const info = toServerInfo(data);
+      return info ? { kind: 'magnest', info } : { kind: 'not-magnest' };
     } catch {
       // A body that is not JSON throws after the response arrived.
-      return progress.answered ? { kind: 'not-magnest' } : { kind: 'no-answer' };
+      return answered() ? { kind: 'not-magnest' } : { kind: 'no-answer' };
     }
   }
 }
 
-function isServerInfo(data: unknown): data is ServerInfo {
-  if (typeof data !== 'object' || data === null) return false;
+function toServerInfo(data: unknown): ServerInfo | undefined {
+  if (typeof data !== 'object' || data === null) return undefined;
   const value = data as Record<string, unknown>;
-  return (
-    typeof value['apiVersion'] === 'string' &&
-    typeof value['serverVersion'] === 'string' &&
-    (value['installationType'] === 'home' || value['installationType'] === 'public')
-  );
+  const { apiVersion, serverVersion, installationType } = value;
+  if (typeof apiVersion !== 'string' || typeof serverVersion !== 'string') return undefined;
+  if (installationType !== 'home' && installationType !== 'public') return undefined;
+  const identity = toIdentity(value['identity']);
+  return {
+    apiVersion,
+    serverVersion,
+    installationType,
+    setupOpen: value['setupOpen'] === true,
+    httpsRequired: value['httpsRequired'] === true,
+    ...(identity ? { identity } : {}),
+  };
 }
 
-const toServerInfo = ({ apiVersion, serverVersion, installationType }: ServerInfo): ServerInfo => ({
-  apiVersion,
-  serverVersion,
-  installationType,
-});
+function toIdentity(value: unknown): ServerIdentityKey | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { algorithm, publicKey } = value as Record<string, unknown>;
+  return algorithm === 'ed25519' && typeof publicKey === 'string' ? { algorithm, publicKey } : undefined;
+}

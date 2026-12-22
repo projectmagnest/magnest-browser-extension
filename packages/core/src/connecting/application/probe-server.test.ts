@@ -1,4 +1,4 @@
-import { FakeServerInfoReader, serverInfo } from '@magnest-ext/testing';
+import { FakeServerInfoReader, serverInfo } from '@magnest-ext/testing/fakes';
 import { ProbeServer } from './probe-server';
 
 describe('EXT-CONN-1: checking an address', () => {
@@ -7,7 +7,8 @@ describe('EXT-CONN-1: checking an address', () => {
 
     const outcome = await new ProbeServer(reader).run('nas:8080');
 
-    expect(outcome).toEqual({ kind: 'found', origin: 'https://nas:8080', info: serverInfo() });
+    expect(outcome).toMatchObject({ kind: 'found', origin: 'https://nas:8080', info: serverInfo() });
+    expect(outcome).toMatchObject({ address: { text: 'nas:8080', host: 'nas', port: 8080 } });
     expect(reader.calls).toEqual([{ origin: 'https://nas:8080', timeoutMs: 2000 }]);
   });
 

@@ -18,9 +18,10 @@
 
 ## What runs here
 
-| Spec                            | Stories                                             |
-| ------------------------------- | --------------------------------------------------- |
-| `specs/core/connecting.spec.ts` | EXT-CONN-1: the address check finds the real server |
+| Spec                            | Stories                                                                                                                                                                                       |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `specs/core/connecting.spec.ts` | EXT-CONN-1, 4: connect through core's real sign-in and "Connect" pages, with the identity proof; EXT-CONN-5: sign out ends the device; QUEUE-5: a device signed out in the web app is noticed |
 
-Stories that need endpoints core does not have yet (signing in, identity, CORE-AUTH-7) run only in the stub suite
-until core builds them; list them in the owning module's docs.
+The spec creates the first admin through `POST /api/v1/setup` when setup is open (else signs in), and uses the web
+API with its CSRF header (`X-XSRF-TOKEN`) to read and end devices. The tests run in order (`serial`) on one server.
+The image must be built from a core commit with API 1.1.0 or later.

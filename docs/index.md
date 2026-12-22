@@ -17,11 +17,11 @@ Requirements, concepts and designs are in the PRD repository
 
 ## Status
 
-| Feature (PRD)                                                                                                                    | Stories          | Status                                                                                                                                                             |
-| -------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [Connecting to a server](https://github.com/projectmagnest/magnest-prd/blob/main/features/browser-extension/connecting.md)       | EXT-CONN-1 to 5  | Walking slice: address check of EXT-CONN-1 (address formats, HTTPS then HTTP, "nothing answers" / "not Magnest"). Signing in waits for CORE-AUTH-7 in magnest-core |
-| [Saving images from a page](https://github.com/projectmagnest/magnest-prd/blob/main/features/browser-extension/saving-images.md) | EXT-IMG-1 to 7   | Planned                                                                                                                                                            |
-| [Toolbar button and queue](https://github.com/projectmagnest/magnest-prd/blob/main/features/browser-extension/queue.md)          | EXT-QUEUE-1 to 5 | Walking slice: "not connected" state of the toolbar popup (EXT-QUEUE-1)                                                                                            |
+| Feature (PRD)                                                                                                                    | Stories          | Status                                                                                                                                                                |
+| -------------------------------------------------------------------------------------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Connecting to a server](https://github.com/projectmagnest/magnest-prd/blob/main/features/browser-extension/connecting.md)       | EXT-CONN-1 to 5  | Built: connect with the server's sign-in page (code flow, PKCE), several addresses, local-address hint, identity proof, sign out, change server. Needs core API 1.1.0 |
+| [Saving images from a page](https://github.com/projectmagnest/magnest-prd/blob/main/features/browser-extension/saving-images.md) | EXT-IMG-1 to 7   | Planned                                                                                                                                                               |
+| [Toolbar button and queue](https://github.com/projectmagnest/magnest-prd/blob/main/features/browser-extension/queue.md)          | EXT-QUEUE-1 to 5 | Popup header (EXT-QUEUE-1): not connected, connected (user, address in use, Open library), unreachable, signed out (EXT-QUEUE-5). The queue itself is next            |
 
 ## Modules
 

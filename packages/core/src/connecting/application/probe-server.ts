@@ -19,6 +19,7 @@ export class ProbeServer {
       answers.push({ origin, answer });
       if (answer.kind === 'magnest') break;
     }
-    return combineAnswers(answers);
+    const combined = combineAnswers(answers);
+    return combined.kind === 'found' ? { ...combined, address: address.value } : combined;
   }
 }

@@ -24,3 +24,14 @@
   line-height: var(--type-body-sm-line-height);
   color: var(--text-muted);
 }
+
+.lead {
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line-height);
+  color: var(--text-muted);
+}
+
+.success {
+  display: flex;
+  color: var(--success);
+}

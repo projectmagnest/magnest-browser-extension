@@ -37,6 +37,7 @@ pnpm --filter @magnest-ext/extension build:e2e
 pnpm screenshot options.html <folder>                     # desktop and narrow
 pnpm screenshot options.html <folder> --type localhost:1  # fill the first field, press Enter, wait
 pnpm screenshot popup.html <folder>
+pnpm screenshot options.html <folder> --connected     # connected to a stub server first (settings page)
 ```
 
 `scripts/screenshot.ts` prints the PNG paths. Compare with the PRD mockups in
