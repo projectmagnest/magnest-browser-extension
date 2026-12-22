@@ -26,6 +26,13 @@ skill.
   host (core's `/connect` first goes to its sign-in page). The core suite signs in on core's own pages.
 - Playwright cannot click the toolbar button, the context menu or browser prompts: test the popup as a page, and
   the code behind menus and badges with component or integration tests. Name such gaps in the report.
+- Saving images: `saveFromMenu(page, imageUrl)` calls the menu's handler in the service worker (E2E build only),
+  `savePopup(page, before?)` returns the popup's frame on the page (pass the previous one after a second click),
+  `setAllSites(page, false)` makes "Get the original" appear, `pendingSaves(page)` counts stored saves. Test pages
+  and images: `startWebsite()` (`e2e/stub/website.ts`); the stub server records `uploads` and `items`. The toolbar
+  popup opened by `action.openPopup` is not a Playwright page: check it with `runtime.getContexts` in the worker.
+- The `core` suite runs with one worker on one server: create the admin (`webSession()` from `fixtures/core.ts`)
+  in `beforeAll` of every core spec.
 
 Run:
 
@@ -52,7 +59,8 @@ Tests do not show whether a page looks right. For any visible change:
    pnpm screenshot popup.html <scratchpad>/shots
    pnpm screenshot options.html <scratchpad>/shots --connected     # connected to a stub first (settings, popup)
    ```
-   For flows the script cannot reach (an error after connecting, "You are connected"), write a throwaway spec
+   For flows the script cannot reach (an error after connecting, "You are connected", the save popup on a web
+   page: `saveFromMenu` + `savePopup` + `page.screenshot`), write a throwaway spec
    `e2e/specs/stub/zz-shot.spec.ts` that calls `page.screenshot({ path: '<scratchpad>/...' })`, run it by path
    (`pnpm --filter @magnest-ext/e2e exec playwright test specs/stub/zz-shot.spec.ts`) and delete it. Scripts in
    the scratchpad itself cannot import `@playwright/test`. Mockups: screenshot them with `chromium.launch()` from a

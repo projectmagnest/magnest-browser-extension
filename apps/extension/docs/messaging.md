@@ -30,6 +30,14 @@ settings, later the in-page UI) ask it through one typed interface.
 | `finishConnect(result)`                                          | `FinishConnecting`                              | after the sign-in window      |
 | `addAddress`, `removeAddress`, `moveAddress`, `dismissLocalHint` | `manage-addresses.ts`                           | settings                      |
 | `signOut`, `changeServer({confirmed})`                           | `SignOut`, `ChangeServer`                       | settings                      |
+| `getSave(id)`                                                    | `GetSave`                                       | save popup                    |
+| `saveImage({id, choice, mode})`, `resendSave({id, duplicates})`  | `SaveImage`                                     | save popup, message           |
+| `cancelSave(id)`                                                 | `CancelSave`                                    | save popup                    |
+| `getOriginal(id)`, `allowOriginal(id)`                           | `SavingFlow` (permission window, read again)    | save popup, permission window |
+| `takeToolbarNotice`                                              | `SavingFlow` (`storage.session`)                | toolbar popup                 |
+
+Besides messages, the save popup keeps a port named `magnest-save:<id>` (`SAVE_PORT_PREFIX`) open to the background:
+when it closes, the save is cancelled ([in-page UI](in-page-ui.md)).
 
 ## The sign-in window
 

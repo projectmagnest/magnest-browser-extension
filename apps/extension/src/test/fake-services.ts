@@ -4,11 +4,13 @@ import type {
   ConnectionCheck,
   ConnectionState,
   FinishOutcome,
+  SaveOutcome,
+  SaveView,
   SignInWindowResult,
   StartOutcome,
 } from '@magnest-ext/core';
 import type { ExtensionServices } from '../app';
-import type { BackgroundApi } from '../messaging';
+import type { BackgroundApi, OriginalResult, ToolbarNotice } from '../messaging';
 
 /** Answers of the fake background; a test sets the ones it needs. An `Error` makes the call fail. */
 export interface FakeAnswers {
@@ -18,6 +20,12 @@ export interface FakeAnswers {
   finish: FinishOutcome | Error;
   addressChange: AddressChange | Error;
   changeServer: ChangeServerOutcome | Error;
+  /** EXT-IMG: the view of the open save (`null`: gone). */
+  save: SaveView | null | Error;
+  /** What `saveImage` and `resendSave` answer, in order; the last one repeats. */
+  saveOutcomes: (SaveOutcome | Error)[];
+  original: OriginalResult | Error;
+  toolbarNotice: ToolbarNotice | null;
 }
 
 /**
@@ -32,7 +40,13 @@ export class FakeServices implements ExtensionServices {
     finish: { kind: 'cancelled' },
     addressChange: { kind: 'refused', reason: 'invalid' },
     changeServer: { kind: 'changed' },
+    save: null,
+    saveOutcomes: [{ kind: 'saved', itemUrl: 'http://nas:8080/items/item-1', target: { kind: 'unsorted' } }],
+    original: 'replaced',
+    toolbarNotice: null,
   };
+  /** While set, `saveImage` and `resendSave` answer only when this promise resolves. */
+  saveDelay: Promise<void> | undefined;
   permissionGranted = true;
   /** While set, `checkConnection` answers only when this promise resolves. */
   checkDelay: Promise<void> | undefined;
@@ -64,6 +78,21 @@ export class FakeServices implements ExtensionServices {
         this.answers.connectionState = { kind: 'not-connected' };
       return this.answer(`changeServer ${String(confirmed)}`, outcome);
     },
+    getSave: (id) => this.answer(`getSave ${id}`, this.answers.save),
+    saveImage: ({ id, choice, mode }) => {
+      const target =
+        choice.kind === 'collection' ? choice.id : choice.kind === 'new' ? `new:${choice.name}` : 'unsorted';
+      return this.nextOutcome(`saveImage ${id} ${target} ${mode}`);
+    },
+    resendSave: ({ id, duplicates }) => this.nextOutcome(`resendSave ${id} ${duplicates}`),
+    cancelSave: (id) => this.answer(`cancelSave ${id}`, undefined),
+    getOriginal: (id) => this.answer(`getOriginal ${id}`, undefined),
+    allowOriginal: (id) => this.answer(`allowOriginal ${id}`, this.answers.original),
+    takeToolbarNotice: () => {
+      const notice = this.answers.toolbarNotice;
+      this.answers.toolbarNotice = null;
+      return this.answer('takeToolbarNotice', notice);
+    },
   };
 
   /** What `dismissLocalHint` and `signOut` answer; defaults to the current state. */
@@ -92,6 +121,20 @@ export class FakeServices implements ExtensionServices {
   closePopup = (): void => {
     this.calls.push('closePopup');
   };
+
+  connectSave = (id: string): (() => void) => {
+    this.calls.push(`connectSave ${id}`);
+    return () => {
+      this.calls.push(`disconnectSave ${id}`);
+    };
+  };
+
+  private nextOutcome(call: string): Promise<SaveOutcome> {
+    const outcomes = this.answers.saveOutcomes;
+    const outcome = (outcomes.length > 1 ? outcomes.shift() : outcomes[0]) ?? new Error('no outcome');
+    const answer = this.answer(call, outcome);
+    return this.saveDelay ? this.saveDelay.then(() => answer) : answer;
+  }
 
   private stateAfter(action: 'dismissLocalHint' | 'signOut'): ConnectionState | Error {
     return this.stateAfterAction[action] ?? this.answers.connectionState;

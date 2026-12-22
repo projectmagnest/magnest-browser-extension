@@ -1,0 +1,63 @@
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.icon {
+  display: flex;
+  align-self: flex-start;
+  padding-top: 2px;
+}
+
+.inline .icon {
+  align-self: center;
+  padding-top: 0;
+}
+
+.toast > .actions {
+  margin-block: calc(-1 * var(--space-1));
+}
+
+.success {
+  color: var(--success);
+}
+
+.info,
+.busy {
+  color: var(--primary);
+}
+
+.danger {
+  color: var(--danger);
+}
+
+.busy {
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .busy {
+    animation: none;
+  }
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}

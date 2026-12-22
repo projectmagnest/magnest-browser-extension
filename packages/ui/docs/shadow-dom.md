@@ -2,12 +2,16 @@
 
 [Back to ui](index.md)
 
-Status: **planned** (save popup, saved message, EXT-IMG). Rules decided now:
+The save popup and the message after saving are an extension page in a frame on the web page
+([in-page UI](../../../apps/extension/docs/in-page-ui.md)), so UI kit components need nothing special there: the
+page's CSS cannot reach into the frame, and tokens, base styles and fonts load as on any extension page.
 
-- In-page UI is injected on demand after the user's right-click (`activeTab` + `scripting`), never through a
-  content script declared for every page ([manifest](../../../apps/extension/docs/manifest-and-permissions.md)).
-- It renders inside a shadow root (WXT `createShadowRootUi`), so the page's CSS cannot change it and its CSS
-  cannot change the page. Tokens use `:host`; base styles are scoped to `.mn-root`.
-- `@font-face` does not work inside a shadow root: the fonts (`styles/fonts.css`) are added to the page document
-  once, under unique family names if they would clash.
-- High `z-index`, `position: fixed`, keyboard focus kept inside the popup, Escape closes it (EXT-IMG-3).
+What the kit does for it:
+
+- `Card`: the popup's surface (border, radius, shadow from the tokens); `compact` for the message after saving.
+- `Toast`: icon, text and actions of the message after saving; `inline` keeps one action on the text's line.
+- `ChoiceList`, `SegmentedSwitch`: the collection list and the quality switch, keyboard-first (arrow keys).
+- Pages in a frame have a transparent background (`mountPage(…, {frame: true})` in the extension app).
+
+A Shadow DOM is used only by the content script that places the frame (a closed shadow root around the
+`<iframe>`); it holds no UI kit components.

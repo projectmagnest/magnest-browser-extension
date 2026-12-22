@@ -1,4 +1,4 @@
-import { chromium, expect, test as base, type BrowserContext, type Page } from '@playwright/test';
+import { chromium, expect, test as base, type BrowserContext, type Frame, type Page } from '@playwright/test';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -79,4 +79,78 @@ export async function connectToStub(page: Page, address: string): Promise<void> 
   const window = await startConnecting(page, address);
   await window.getByRole('link', { name: 'Connect' }).click();
   await expect(page.getByRole('heading', { name: 'You are connected' })).toBeVisible();
+}
+
+interface E2EWorker {
+  chrome: {
+    tabs: {
+      query(query: { url?: string; active?: boolean }): Promise<{ id?: number; windowId: number }[]>;
+    };
+  };
+  magnestE2E: {
+    saveImage(click: Record<string, unknown>): Promise<void>;
+    setAllSites(allowed: boolean): void;
+  };
+}
+
+/**
+ * EXT-IMG-1: what a click on "Save to Magnest" in the right-click menu of an image does. Playwright cannot open the
+ * browser's menus, so the test calls the menu's handler in the service worker (E2E builds only, ui-testing skill).
+ */
+export async function saveFromMenu(page: Page, srcUrl: string): Promise<void> {
+  const worker = page.context().serviceWorkers()[0];
+  if (!worker) throw new Error('the service worker is not running');
+  await page.bringToFront();
+  await worker.evaluate(
+    async ({ srcUrl, pageUrl }) => {
+      const scope = globalThis as unknown as E2EWorker;
+      // Browser pages (chrome://) are not found by address: they are the active tab then.
+      const web = /^https?:/.test(pageUrl);
+      const [tab] = await scope.chrome.tabs.query(web ? { url: pageUrl } : { active: true });
+      await scope.magnestE2E.saveImage({ srcUrl, pageUrl, frameId: 0, tabId: tab?.id, windowId: tab?.windowId });
+    },
+    { srcUrl, pageUrl: page.url() },
+  );
+}
+
+/** EXT-IMG-1: how many saves wait for the user's decision (IndexedDB of the extension). */
+export async function pendingSaves(page: Page): Promise<number> {
+  const worker = page.context().serviceWorkers()[0];
+  if (!worker) throw new Error('the service worker is not running');
+  return worker.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const opening = indexedDB.open('magnest');
+        opening.onerror = () => {
+          reject(new Error('IndexedDB'));
+        };
+        opening.onsuccess = () => {
+          const counting = opening.result.transaction('pendingSaves').objectStore('pendingSaves').count();
+          counting.onsuccess = () => {
+            resolve(counting.result);
+          };
+        };
+      }),
+  );
+}
+
+/** EXT-IMG-5: whether the user allowed reading images from every website (the E2E build has them all). */
+export async function setAllSites(page: Page, allowed: boolean): Promise<void> {
+  const worker = page.context().serviceWorkers()[0];
+  await worker?.evaluate((value) => {
+    (globalThis as unknown as E2EWorker).magnestE2E.setAllSites(value);
+  }, allowed);
+}
+
+/**
+ * The save popup on the page: the frame `save-popup.html` that the content script added (apps/extension/docs/in-page-ui.md). Each click replaces
+ * the frame, so pass the one shown before to wait for the new one.
+ */
+export async function savePopup(page: Page, before?: Frame): Promise<Frame> {
+  const find = () =>
+    page.frames().find((frame) => frame !== before && !frame.isDetached() && frame.url().includes('/save-popup.html'));
+  await expect.poll(() => find() !== undefined, { message: 'the save popup appears' }).toBe(true);
+  const frame = find();
+  if (!frame) throw new Error('no save popup');
+  return frame;
 }

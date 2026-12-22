@@ -87,6 +87,89 @@
     "signInAgain": "Sign in again",
     "openLibrary": "Open library",
     "settings": "Settings",
-    "loadFailed": "The extension could not read its state. Close this window and try again."
+    "loadFailed": "The extension could not read its state. Close this window and try again.",
+    "cannotSaveHere": "Magnest cannot save images from this page."
+  },
+  "saving": {
+    "title": "Save image to Magnest",
+    "size": "{{width}} × {{height}} px · {{size}}",
+    "screenshotSize": "Screenshot · {{width}} × {{height}} px",
+    "chooseCollection": "Choose a collection",
+    "loading": "Getting the image…",
+    "screenshot": {
+      "blocked": "This website does not hand out the image, so a screenshot will be saved.",
+      "unsupported": "Magnest cannot read this image's format, so a screenshot will be saved.",
+      "getOriginal": "Get the original",
+      "getOriginalHint": "Your browser will ask once for access to all websites."
+    },
+    "collections": {
+      "label": "Collection",
+      "unsorted": "Unsorted",
+      "search": "Search collections",
+      "noMatch": "No collection matches",
+      "new": "New collection",
+      "newName": "Name of the new collection",
+      "errors": {
+        "empty": "Enter a name.",
+        "too-long": "Use at most 100 characters.",
+        "reserved": "This name is reserved. Choose another one.",
+        "taken": "You already have a collection with this name."
+      }
+    },
+    "mode": {
+      "label": "Image quality",
+      "original": "Original",
+      "compressed": "Compressed",
+      "originalHint": "The file exactly as it is.",
+      "compressedHint": "Smaller file, high quality. The original is not kept."
+    },
+    "cancel": "Cancel",
+    "save": "Save",
+    "close": "Close",
+    "signInAgain": "Sign in again",
+    "tooLarge": {
+      "title": "This image cannot be saved",
+      "file": "The file is {{size}}. This server accepts images up to {{max}}.",
+      "pixels": "The image has {{pixels}} megapixels. This server accepts images up to {{max}} megapixels."
+    },
+    "unreachable": "Server is unreachable. Try again when it answers.",
+    "signedOut": "You are signed out. Sign in again to save to your library.",
+    "cannotSaveHere": "This image cannot be saved from here.",
+    "gone": "This save is no longer open. Right-click the image again.",
+    "toast": {
+      "saving": "Saving…",
+      "saved": "Saved to {{collection}}",
+      "open": "Open",
+      "duplicate": "This image is already in your library.",
+      "saveAnyway": "Save anyway",
+      "tryAgain": "Try again",
+      "signedOut": "Not saved: you are signed out. Sign in again to save.",
+      "gone": "Not saved: this save is no longer open. Right-click the image again.",
+      "notSaved": {
+        "no-answer": "Not saved: the server stopped answering. Try again.",
+        "busy": "Not saved: the server is still busy with this image. Try again in a moment.",
+        "failed": "Not saved: something went wrong on the server. Try again.",
+        "disk-full": "Not saved: the server's disk is full.",
+        "unreadable": "Not saved: Magnest cannot read this image.",
+        "too-large": "Not saved: the image is above the server's limits.",
+        "collection-gone": "Not saved: the collection no longer exists."
+      }
+    },
+    "permission": {
+      "title": "Get original images",
+      "text": "To read original images from every website, Magnest needs your permission. Your browser asks once; you can take it back any time in the extension's details.",
+      "allow": "Allow",
+      "notNow": "Not now",
+      "stillBlocked": "The website still does not hand out this image, so the screenshot stays. Later images from other websites can now be read as originals.",
+      "gone": "The save is no longer open. Right-click the image again.",
+      "denied": "Your browser did not give the access. The screenshot stays.",
+      "close": "Close"
+    },
+    "units": {
+      "b": "{{value}} B",
+      "kb": "{{value}} KB",
+      "mb": "{{value}} MB",
+      "gb": "{{value}} GB"
+    }
   }
 }

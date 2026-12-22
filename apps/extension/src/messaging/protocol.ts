@@ -4,6 +4,9 @@ import type {
   ConnectionCheck,
   ConnectionState,
   FinishOutcome,
+  SaveOutcome,
+  SaveRequest,
+  SaveView,
   SignInWindowResult,
   StartOutcome,
 } from '@magnest-ext/core';
@@ -33,6 +36,37 @@ export interface BackgroundApi {
   /** EXT-CONN-5 */
   readonly signOut: () => Promise<ConnectionState>;
   readonly changeServer: (options: { readonly confirmed: boolean }) => Promise<ChangeServerOutcome>;
+  /** EXT-IMG-1: what the popup on the page shows for its save; `null` when the save is gone. */
+  readonly getSave: (id: string) => Promise<SaveView | null>;
+  /** EXT-IMG-1, 2, 4, 6, 7: "Save" in the popup on the page. */
+  readonly saveImage: (request: SaveRequest) => Promise<SaveOutcome>;
+  /** EXT-IMG-6, 7: "Save anyway" (`save`) or "Try again" (`hold`). */
+  readonly resendSave: (resend: Resend) => Promise<SaveOutcome>;
+  /** EXT-IMG-1: "Cancel" or Escape; nothing is saved. */
+  readonly cancelSave: (id: string) => Promise<void>;
+  /** EXT-IMG-5: "Get the original" opens the window that asks for access to all websites. */
+  readonly getOriginal: (id: string) => Promise<void>;
+  /** EXT-IMG-5: from that window, after the browser granted access. */
+  readonly allowOriginal: (id: string) => Promise<OriginalResult>;
+  /** EXT-IMG-1: what the toolbar popup must say once, e.g. that Magnest cannot save images from the page. */
+  readonly takeToolbarNotice: () => Promise<ToolbarNotice | null>;
+}
+
+/**
+ * EXT-IMG-1: the save popup keeps a port with this name and its save id open while it is on the page; the background
+ * cancels the save when the port closes (page closed or left, popup closed).
+ */
+export const SAVE_PORT_PREFIX = 'magnest-save:';
+
+/** EXT-IMG-1: a notice the toolbar popup shows once. */
+export type ToolbarNotice = 'cannot-save-here';
+
+/** EXT-IMG-5: what reading the original gave after the user allowed every website. */
+export type OriginalResult = 'replaced' | 'still-blocked' | 'gone';
+
+export interface Resend {
+  readonly id: string;
+  readonly duplicates: 'hold' | 'save';
 }
 
 export interface AddressMove {
@@ -53,4 +87,11 @@ export interface ProtocolMap {
   dismissLocalHint(): ConnectionState;
   signOut(): ConnectionState;
   changeServer(options: { readonly confirmed: boolean }): ChangeServerOutcome;
+  getSave(id: string): SaveView | null;
+  saveImage(request: SaveRequest): SaveOutcome;
+  resendSave(resend: Resend): SaveOutcome;
+  cancelSave(id: string): void;
+  getOriginal(id: string): void;
+  allowOriginal(id: string): OriginalResult;
+  takeToolbarNotice(): ToolbarNotice | null;
 }

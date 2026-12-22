@@ -6,3 +6,12 @@ export { FakeConnectionStore, FakePendingSignInStore } from './connection-store'
 export { FakeCrypto, FakeIdentityProver, fakeSignature, type FakeProof } from './crypto';
 export { FakeServerInfoReader } from './server-info-reader';
 export { connection, OTHER_KEY, SERVER_KEY, serverInfo, user } from '../fixtures';
+export {
+  FakeCollectionsApi,
+  FakeImageTools,
+  FakeImageUploader,
+  FakePendingSaveStore,
+  FakeSavePreferencesStore,
+  testImage,
+} from './saving';
+export { fakeSavingWorld, PAGE_URL, SAVING_ORIGIN } from './saving-world';

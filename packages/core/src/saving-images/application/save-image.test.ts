@@ -1,0 +1,213 @@
+import { fakeSavingWorld, PAGE_URL, SAVING_ORIGIN, SERVER_KEY, testImage } from '@magnest-ext/testing/fakes';
+import { PrepareSave } from './prepare-save';
+import { SaveImage } from './save-image';
+
+async function setUp(options: { screenshot?: boolean; pageUrl?: string } = {}) {
+  const world = fakeSavingWorld();
+  world.server.names = [
+    { id: 'c-1', name: 'Autumn palette' },
+    { id: 'c-2', name: 'Mountains' },
+  ];
+  const image = testImage('jpeg', 1600, 2160, 1000);
+  const prepared = await new PrepareSave(world.deps).run({
+    pageUrl: options.pageUrl ?? PAGE_URL,
+    imageUrl: 'https://img.example/lake.jpg',
+    ...(options.screenshot ? { screenshot: testImage('png', 760, 1026) } : { file: image }),
+  });
+  const id = prepared.kind === 'view' ? (prepared.id ?? '') : '';
+  return { world, id, image, save: new SaveImage(world.deps) };
+}
+
+describe('EXT-IMG-1, 2, 4: save', () => {
+  it('uploads the image with the choices, the page as source and the idempotency key', async () => {
+    const { world, id, image, save } = await setUp();
+    const key = (await world.pending.get(id))?.save.idempotencyKey;
+
+    const outcome = await save.run({
+      id,
+      choice: { kind: 'collection', id: 'c-2', name: 'Mountains' },
+      mode: 'original',
+    });
+
+    expect(outcome).toEqual({
+      kind: 'saved',
+      itemUrl: `${SAVING_ORIGIN}/items/item-1`,
+      target: { kind: 'collection', id: 'c-2', name: 'Mountains' },
+    });
+    expect(world.uploader.uploads).toEqual([
+      {
+        origin: SAVING_ORIGIN,
+        token: 'mgn_token',
+        bytes: image,
+        request: {
+          mode: 'original',
+          collectionId: 'c-2',
+          duplicates: 'hold',
+          fileName: 'lake.jpg',
+          sourceUrl: PAGE_URL,
+          screenshot: false,
+          idempotencyKey: key,
+        },
+      },
+    ]);
+    expect(world.pending.saves.size).toBe(0);
+  });
+
+  it('remembers the collection and the mode for next time; Unsorted is remembered as no collection', async () => {
+    const first = await setUp();
+    await first.save.run({
+      id: first.id,
+      choice: { kind: 'collection', id: 'c-2', name: 'Mountains' },
+      mode: 'original',
+    });
+    expect(first.world.preferences.byServer.get(SERVER_KEY)).toEqual({ lastCollectionId: 'c-2', mode: 'original' });
+
+    const second = await setUp();
+    second.world.preferences.byServer.set(SERVER_KEY, { lastCollectionId: 'c-2', mode: 'original' });
+    await second.save.run({ id: second.id, choice: { kind: 'unsorted' }, mode: 'compressed' });
+    expect(second.world.preferences.byServer.get(SERVER_KEY)).toEqual({ mode: 'compressed' });
+    expect(second.world.uploader.uploads[0]?.request).not.toHaveProperty('collectionId');
+  });
+
+  it('does not send a source for a page that is not a web page', async () => {
+    const { world, id, save } = await setUp({ pageUrl: 'file:///Users/alex/page.html' });
+
+    await save.run({ id, choice: { kind: 'unsorted' }, mode: 'compressed' });
+
+    expect(world.uploader.uploads[0]?.request).not.toHaveProperty('sourceUrl');
+  });
+});
+
+describe('EXT-IMG-2: save to a new collection', () => {
+  it('creates the collection first, then saves into it and remembers it', async () => {
+    const { world, id, save } = await setUp();
+
+    const outcome = await save.run({ id, choice: { kind: 'new', name: '  Lakes ' }, mode: 'compressed' });
+
+    expect(world.server.created).toEqual(['Lakes']);
+    expect(outcome).toMatchObject({ kind: 'saved', target: { kind: 'collection', id: 'new-1', name: 'Lakes' } });
+    expect(world.uploader.uploads[0]?.request.collectionId).toBe('new-1');
+    expect(world.preferences.byServer.get(SERVER_KEY)?.lastCollectionId).toBe('new-1');
+  });
+
+  it('says why a name is not allowed, before asking the server', async () => {
+    const { world, id, save } = await setUp();
+
+    expect(await save.run({ id, choice: { kind: 'new', name: 'mountains' }, mode: 'compressed' })).toEqual({
+      kind: 'name-problem',
+      problem: 'taken',
+    });
+    expect(world.server.created).toEqual([]);
+  });
+
+  it('says why the server refused the name', async () => {
+    const { world, id, save } = await setUp();
+    world.server.createProblem = 'name-taken';
+
+    expect(await save.run({ id, choice: { kind: 'new', name: 'Lakes' }, mode: 'compressed' })).toEqual({
+      kind: 'name-problem',
+      problem: 'taken',
+    });
+  });
+
+  it('creates the collection only once when the upload is tried again', async () => {
+    const { world, id, save } = await setUp();
+    world.uploader.answers = [{ kind: 'problem', problem: 'no-answer' }];
+
+    expect(await save.run({ id, choice: { kind: 'new', name: 'Lakes' }, mode: 'compressed' })).toMatchObject({
+      kind: 'not-saved',
+      canRetry: true,
+    });
+    expect(await save.resend(id, 'hold')).toMatchObject({ kind: 'saved' });
+    expect(world.server.created).toEqual(['Lakes']);
+    expect(world.uploader.uploads.map((u) => u.request.collectionId)).toEqual(['new-1', 'new-1']);
+  });
+});
+
+describe('EXT-IMG-5: a screenshot', () => {
+  it('is sent as it is, marked as a screenshot', async () => {
+    const { world, id, save } = await setUp({ screenshot: true });
+
+    await save.run({ id, choice: { kind: 'unsorted' }, mode: 'compressed' });
+
+    expect(world.uploader.uploads[0]?.request).toMatchObject({
+      mode: 'original',
+      screenshot: true,
+      fileName: 'screenshot.png',
+    });
+    expect(world.preferences.byServer.get(SERVER_KEY)).toEqual({});
+  });
+});
+
+describe('EXT-IMG-6: an image already in the library', () => {
+  it('reports the duplicate, and "Save anyway" sends the same key with duplicates saved', async () => {
+    const { world, id, save } = await setUp();
+    world.uploader.answers = [{ kind: 'duplicate', itemId: 'old-7' }];
+
+    expect(await save.run({ id, choice: { kind: 'unsorted' }, mode: 'compressed' })).toEqual({
+      kind: 'duplicate',
+      itemUrl: `${SAVING_ORIGIN}/items/old-7`,
+    });
+    expect(await save.resend(id, 'save')).toMatchObject({ kind: 'saved' });
+
+    const [first, second] = world.uploader.uploads;
+    expect(second?.request.duplicates).toBe('save');
+    expect(second?.request.idempotencyKey).toBe(first?.request.idempotencyKey);
+  });
+});
+
+describe('EXT-IMG-7: the reason when the server does not save it', () => {
+  it.each([
+    ['disk-full', 'disk-full', true],
+    ['unreadable', 'unreadable', false],
+    ['unsupported', 'unreadable', false],
+    ['too-large', 'too-large', false],
+    ['collection-not-found', 'collection-gone', false],
+    ['in-progress', 'busy', true],
+    ['no-answer', 'no-answer', true],
+    ['failed', 'failed', true],
+  ] as const)('%s → %s', async (problem, reason, canRetry) => {
+    const { world, id, save } = await setUp();
+    world.uploader.answers = [{ kind: 'problem', problem }];
+
+    expect(await save.run({ id, choice: { kind: 'unsorted' }, mode: 'compressed' })).toEqual({
+      kind: 'not-saved',
+      reason,
+      canRetry,
+    });
+    expect(world.pending.saves.has(id)).toBe(true);
+  });
+
+  it('signs out when the server ended the token', async () => {
+    const { world, id, save } = await setUp();
+    world.uploader.answers = [{ kind: 'problem', problem: 'token-invalid' }];
+
+    expect(await save.run({ id, choice: { kind: 'unsorted' }, mode: 'compressed' })).toEqual({ kind: 'signed-out' });
+    expect(world.store.connection?.status).toBe('signed-out');
+  });
+
+  it('is not saved when the server stopped answering, and can be tried again', async () => {
+    const { world, id, save } = await setUp();
+    world.store.connection = { ...(world.store.connection ?? never()), addresses: ['offline:8080'] };
+
+    expect(await save.run({ id, choice: { kind: 'unsorted' }, mode: 'compressed' })).toEqual({
+      kind: 'not-saved',
+      reason: 'no-answer',
+      canRetry: true,
+    });
+    expect(world.uploader.uploads).toEqual([]);
+  });
+
+  it('is gone when the pending save no longer exists', async () => {
+    const { save } = await setUp();
+
+    expect(await save.run({ id: 'unknown', choice: { kind: 'unsorted' }, mode: 'compressed' })).toEqual({
+      kind: 'gone',
+    });
+    expect(await save.resend('unknown', 'save')).toEqual({ kind: 'gone' });
+  });
+});
+
+function never(): never {
+  throw new Error('no connection');
+}

@@ -19,7 +19,16 @@ describe('EXT-QUEUE-1: toolbar popup', () => {
     expect(await screen.findByText('Not connected')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Connect to a server' }));
 
-    expect(services.calls).toEqual(['getConnectionState', 'openSettings', 'closePopup']);
+    expect(services.calls).toEqual(['getConnectionState', 'takeToolbarNotice', 'openSettings', 'closePopup']);
+  });
+
+  it('EXT-IMG-1: says once that Magnest cannot save images from the page the menu was used on', async () => {
+    const services = new FakeServices();
+    services.answers.toolbarNotice = 'cannot-save-here';
+    renderPage(<ToolbarPopup />, services);
+
+    expect(await screen.findByText('Magnest cannot save images from this page.')).toBeVisible();
+    expect(services.answers.toolbarNotice).toBeNull();
   });
 
   it('shows the user and the address in use, and opens the library', async () => {

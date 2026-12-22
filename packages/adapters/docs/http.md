@@ -40,3 +40,18 @@ the user are checked at runtime (token, key, user fields); an answer without the
 
 `randomBytes` (`crypto.getRandomValues`), `sha256` and `verifyEd25519` (`crypto.subtle`, Ed25519 is in Chrome 137+
 and Edge). Tested with RFC 7636's PKCE vector and real Ed25519 keys.
+
+## Saving images (`HttpSavingApi`)
+
+| Call               | Request                                                                                                        | Answers                                                                           |
+| ------------------ | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `collectionNames`  | `GET /api/v1/collection-names`                                                                                 | names, `token-invalid`, `no-answer`                                               |
+| `createCollection` | `POST /api/v1/collections {name}`                                                                              | id, `empty`/`too-long`/`reserved`/`taken`, `token-invalid`, `no-answer`, `failed` |
+| `limits`           | `GET /api/v1/images/limits`                                                                                    | `maxFileSize`, `maxPixels`, `token-invalid`, `no-answer`                          |
+| `upload`           | `POST /api/v1/images?mode&collectionId&duplicates&fileName&sourceUrl&screenshot`, raw bytes, `Idempotency-Key` | `saved {itemId}` (201), `duplicate {itemId}` (200), or a problem                  |
+
+Upload problems: 401 `token-invalid`; `storage.disk-full` → `disk-full`; `storage.image-too-large`,
+`-too-many-pixels` → `too-large`; `unsupported`, HEIC → `unsupported`; `unreadable`; `content.collection-not-found`;
+`upload-in-progress` (409, the same key still running) → `in-progress`; no answer → `no-answer`; anything else →
+`failed`. The body is sent as `application/octet-stream` (openapi-fetch's `bodySerializer` passes the bytes on).
+Timeouts: 10 s for the small calls, `UPLOAD_TIMEOUT_MS` (120 s) for uploads.
