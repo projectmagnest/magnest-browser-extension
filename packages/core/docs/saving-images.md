@@ -94,6 +94,23 @@ Hidden collections (API 1.5.0, CORE-HID-5): `GET /collection-names` marks them `
 the search results too (the search matches names only). On older servers no mark is shown (`collectionList(…,
 showHidden)` from `features.hidden`).
 
+## Sections (EXT-IMG-2, CORE-SEC-9, API 1.5.0)
+
+- `ListSections` (`getSections({saveId, collectionId})`): asked by the popup after it opened, never by "Save". It
+  answers `none` for a save that is gone, a collection not in the popup's list, Unsorted, a server older than API
+  1.5.0, a collection deleted meanwhile, or no sections; `failed` when no address answers or a page fails (the popup
+  says so, the image goes into no section); else `sections` in the server's order (newest first). All pages are read
+  (`SECTION_PAGE_LIMIT` 100, at most `SECTION_PAGES_MAX` 50); a stale cursor starts the list once more; repeated ids
+  are dropped; only sections whose `collectionId` is the asked one are kept. The token stays in the background.
+- `SaveRequest.section` `{id, name, collectionId}`: `SaveImage` keeps it only when the server has sections and its
+  `collectionId` is the target's id, so a section of the previously chosen collection is never sent, also when the
+  popup's answers arrived in another order. It is stored in `sent.section` (for "Try again" and "Save anyway") and
+  sent as `sectionId`.
+- `content.section-not-found` (the section was deleted before the image arrived): core released the key and saved
+  nothing, so `SaveImage` sends once more without the section, with the same key, and stores `sent.sectionGone`
+  first, so a later "Try again" never sends the section again. The outcome is `saved` with `sectionGone` (its name).
+- The popup starts with "No section" for every collection; `filterSections` filters above `SEARCH_ABOVE`.
+
 `checkCollectionName(name, existing)` for "New collection": trimmed; `empty`; `too-long` above 100 characters
 (code points, as the server counts); `reserved`; `taken` (ignoring case). The server checks again; its answers map
 to the same problems. A new collection is created once per pending save, so a repeat never makes two.
@@ -109,15 +126,16 @@ folder separators; with the format's extension if it has none; at most 255 chara
 
 ## Outcomes (EXT-IMG-6)
 
-| Server answer                                       | `SaveOutcome`                                                          |
-| --------------------------------------------------- | ---------------------------------------------------------------------- |
-| 201 `{item, storedAs?}`                             | `saved` (item URL `<origin>/items/<id>`, target, `compressedByServer`) |
-| 200 `{duplicateOf}`                                 | `duplicate`; "Save anyway" resends with `duplicates=save`              |
-| 401                                                 | `signed-out` (the connection is marked)                                |
-| no answer, `upload-in-progress`, other, `disk-full` | `not-saved`, can retry                                                 |
-| `too-large`, `unsupported`, `unreadable`            | `not-saved`, cannot retry                                              |
-| `collection-not-found`                              | `not-saved` (`collection-gone`), cannot retry                          |
-| name problems of a new collection                   | `name-problem` (the popup stays open)                                  |
+| Server answer                                       | `SaveOutcome`                                                                                    |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| 201 `{item, storedAs?}`                             | `saved` (item URL `<origin>/items/<id>`, target, `compressedByServer`, `section`, `sectionGone`) |
+| 404 `content.section-not-found`                     | sent again without the section, same key → `saved` with `sectionGone`                            |
+| 200 `{duplicateOf}`                                 | `duplicate`; "Save anyway" resends with `duplicates=save`                                        |
+| 401                                                 | `signed-out` (the connection is marked)                                                          |
+| no answer, `upload-in-progress`, other, `disk-full` | `not-saved`, can retry                                                                           |
+| `too-large`, `unsupported`, `unreadable`            | `not-saved`, cannot retry                                                                        |
+| `collection-not-found`                              | `not-saved` (`collection-gone`), cannot retry                                                    |
+| name problems of a new collection                   | `name-problem` (the popup stays open)                                                            |
 
 `sourceUrl` is sent only for `http(s)` pages. A `duplicate` does not say in which collection the image is: core's API
 answers only the item id (a request to core is noted in the PRD updates).
@@ -129,6 +147,7 @@ answers only the item id (a request to core is noted in the PRD updates).
 | `CollectionsApi`       | `HttpSavingApi` ([HTTP](../../../packages/adapters/docs/http.md#saving-images-httpsavingapi)) |
 | `ImageLimitsReader`    | `HttpSavingApi` (below API 1.2.0)                                                             |
 | `SaveOptionsReader`    | `HttpSavingApi` (API 1.2.0)                                                                   |
+| `SectionsApi`          | `HttpSavingApi` (API 1.5.0)                                                                   |
 | `ImageUploader`        | `HttpSavingApi`                                                                               |
 | `PendingSaveStore`     | `IndexedDbPendingSaveStore` ([browser](../../../packages/adapters/docs/browser.md))           |
 | `SavePreferencesStore` | `BrowserSavePreferencesStore`                                                                 |

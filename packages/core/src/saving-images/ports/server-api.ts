@@ -2,6 +2,7 @@ import type { CollectionName } from '../domain/collections';
 import type { ImageLimits } from '../domain/image-limits';
 import type { SaveMode } from '../domain/save';
 import type { SaveOptions } from '../domain/save-options';
+import type { SectionChoice } from '../domain/sections';
 
 /** Problems any call with the token can have. */
 export type CallProblem = 'no-answer' | 'token-invalid' | 'failed';
@@ -29,9 +30,20 @@ export interface SaveOptionsReader {
   readOptions(origin: string, token: string): Promise<CallResult<SaveOptions>>;
 }
 
+export type SectionsPageResult =
+  | { readonly ok: true; readonly value: { readonly sections: readonly SectionChoice[]; readonly next?: string } }
+  | { readonly ok: false; readonly problem: CallProblem | 'collection-not-found' | 'cursor-invalid' };
+
+/** `GET /api/v1/collections/{id}/sections` (API 1.5.0, `collections:read`), one page. Never throws. */
+export interface SectionsApi {
+  listSections(origin: string, token: string, collectionId: string, after?: string): Promise<SectionsPageResult>;
+}
+
 export interface UploadRequest {
   readonly mode: SaveMode;
   readonly collectionId?: string;
+  /** A section of `collectionId` (API 1.5.0, CORE-SEC-9). */
+  readonly sectionId?: string;
   readonly duplicates: 'hold' | 'save';
   readonly fileName: string;
   readonly sourceUrl?: string;
@@ -40,7 +52,14 @@ export interface UploadRequest {
 }
 
 export type UploadProblem =
-  CallProblem | 'disk-full' | 'too-large' | 'unsupported' | 'unreadable' | 'collection-not-found' | 'in-progress';
+  | CallProblem
+  | 'disk-full'
+  | 'too-large'
+  | 'unsupported'
+  | 'unreadable'
+  | 'collection-not-found'
+  | 'section-not-found'
+  | 'in-progress';
 
 export type UploadResult =
   /** `storedAs`: how the server really stored it (API 1.2.0; missing from older servers). */

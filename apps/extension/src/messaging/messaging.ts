@@ -18,6 +18,7 @@ export const backgroundClient: BackgroundApi = {
   changeServer: (options) => sendMessage('changeServer', options),
   getSave: (id) => sendMessage('getSave', id),
   saveImage: (request) => sendMessage('saveImage', request),
+  getSections: (request) => sendMessage('getSections', request),
   resendSave: (resend) => sendMessage('resendSave', resend),
   cancelSave: (id) => sendMessage('cancelSave', id),
   getOriginal: (id) => sendMessage('getOriginal', id),
@@ -40,6 +41,7 @@ export function serveBackgroundApi(api: BackgroundApi): void {
   onMessage('changeServer', ({ data }) => api.changeServer(data));
   onMessage('getSave', ({ data }) => api.getSave(data));
   onMessage('saveImage', ({ data }) => api.saveImage(data));
+  onMessage('getSections', ({ data }) => api.getSections(data));
   onMessage('resendSave', ({ data }) => api.resendSave(data));
   onMessage('cancelSave', ({ data }) => api.cancelSave(data));
   onMessage('getOriginal', ({ data }) => api.getOriginal(data));

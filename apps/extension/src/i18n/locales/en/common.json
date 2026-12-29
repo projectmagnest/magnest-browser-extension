@@ -117,6 +117,14 @@
         "taken": "You already have a collection with this name."
       }
     },
+    "sections": {
+      "label": "Section in {{collection}}",
+      "none": "No section",
+      "search": "Search sections",
+      "noMatch": "No section matches",
+      "failed": "The sections of {{collection}} could not be loaded. The image goes into no section.",
+      "retry": "Try again"
+    },
     "mode": {
       "label": "Image quality",
       "original": "Original",

@@ -21,6 +21,13 @@ the page.
 5. The page keeps a port to the background (`magnest-save:<id>`); when the port closes (frame removed, tab closed,
    page left) the background cancels the pending save. The page reconnects when the service worker restarts.
 
+The section choice (EXT-IMG-2, API 1.5.0, `SectionChoice.tsx`) is mounted once per chosen collection, so it starts
+with "No section" every time. It asks `getSections` only after the choice rested `SECTIONS_REST_MS` (150 ms, so
+moving through the collections with the arrow keys asks nothing), shows nothing while loading or when there are no
+sections, and never holds "Save" back. Its answers are cached per collection id (TanStack Query), so an answer for
+another collection never shows. Above ten sections the shared `SearchField` (also used for the collections: typing
+chooses the first match, arrows move and wrap) filters the `<select>`. If loading fails it says so, with "Try again".
+
 The frame is transparent: the page in it is drawn with `mountPage(…, {frame: true})` (no page background), and the
 `<iframe>` has `color-scheme: dark` like the page inside (Chrome paints an opaque background when the two differ).
 The frame keeps a margin around the card so its shadow is not cut off.

@@ -15,6 +15,9 @@ import type {
   SaveOptions,
   SaveOptionsReader,
   SavePreferencesStore,
+  SectionChoice,
+  SectionsApi,
+  SectionsPageResult,
   UploadRequest,
   UploadResult,
 } from '@magnest-ext/core';
@@ -55,6 +58,44 @@ export class FakeCollectionsApi implements CollectionsApi, ImageLimitsReader, Sa
     this.created.push(name);
     this.names = [collection, ...this.names];
     return Promise.resolve({ ok: true, value: collection });
+  }
+}
+
+/**
+ * The sections of each collection (newest first), in pages of `pageSize` with numeric cursors, like the server.
+ * `problem` fails every call; `failAfterPages` fails the page after that many; `staleCursorOnce` answers
+ * `cursor-invalid` once for the first cursor sent. Records each call.
+ */
+export class FakeSectionsApi implements SectionsApi {
+  readonly byCollection = new Map<string, SectionChoice[]>();
+  readonly calls: { collectionId: string; after: string | undefined }[] = [];
+  pageSize = 100;
+  problem: Exclude<SectionsPageResult, { ok: true }>['problem'] | undefined;
+  failAfterPages: number | undefined;
+  staleCursorOnce = false;
+
+  /** Gives `collectionId` sections named by `names`, ids `<collectionId>-s<n>`. */
+  add(collectionId: string, ...names: string[]): SectionChoice[] {
+    const sections = names.map((name, i) => ({ id: `${collectionId}-s${String(i + 1)}`, name, collectionId }));
+    this.byCollection.set(collectionId, sections);
+    return sections;
+  }
+
+  listSections(_origin: string, _token: string, collectionId: string, after?: string): Promise<SectionsPageResult> {
+    this.calls.push({ collectionId, after });
+    if (this.problem) return Promise.resolve({ ok: false, problem: this.problem });
+    if (this.failAfterPages !== undefined && this.calls.length > this.failAfterPages)
+      return Promise.resolve({ ok: false, problem: 'failed' });
+    if (after !== undefined && this.staleCursorOnce) {
+      this.staleCursorOnce = false;
+      return Promise.resolve({ ok: false, problem: 'cursor-invalid' });
+    }
+    const all = this.byCollection.get(collectionId);
+    if (!all) return Promise.resolve({ ok: false, problem: 'collection-not-found' });
+    const start = after === undefined ? 0 : Number(after);
+    const end = start + this.pageSize;
+    const sections = all.slice(start, end);
+    return Promise.resolve({ ok: true, value: end < all.length ? { sections, next: String(end) } : { sections } });
   }
 }
 

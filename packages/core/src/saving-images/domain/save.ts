@@ -63,7 +63,14 @@ export interface PendingSave {
   readonly fileName: string;
   readonly view: SaveView;
   /** Set by "Save", for "Save anyway" and "Try again"; a new collection becomes its target once created. */
-  readonly sent?: { readonly target: SaveChoice; readonly mode: SaveMode };
+  readonly sent?: {
+    readonly target: SaveChoice;
+    readonly mode: SaveMode;
+    /** The chosen section of the target collection (CORE-SEC-9); removed once the server said it is gone. */
+    readonly section?: { readonly id: string; readonly name: string };
+    /** The chosen section was deleted before the image arrived: saved without it (EXT-IMG-2). */
+    readonly sectionGone?: string;
+  };
 }
 
 /** The user's choice in the popup: a listed collection (or Unsorted), or a new one by name (EXT-IMG-2). */
@@ -77,6 +84,10 @@ export type SaveOutcome =
       readonly target: CollectionTarget;
       /** Original was chosen, but the server stored it compressed (originals turned off meanwhile, CORE-IMG-16). */
       readonly compressedByServer?: true;
+      /** The section it was saved into (CORE-SEC-9). */
+      readonly section?: string;
+      /** The name of the chosen section that was deleted meanwhile: saved into the collection only (EXT-IMG-2). */
+      readonly sectionGone?: string;
     }
   | { readonly kind: 'duplicate'; readonly itemUrl: string }
   | { readonly kind: 'not-saved'; readonly reason: NotSavedReason; readonly canRetry: boolean }

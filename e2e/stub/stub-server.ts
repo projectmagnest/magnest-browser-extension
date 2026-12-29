@@ -31,6 +31,21 @@ export interface MagnestStub extends StubServer {
   compression: Schemas['CompressionSettings'];
   /** False: an admin turned originals off; `mode=original` is stored compressed (CORE-IMG-16). */
   originalsAllowed: boolean;
+  /**
+   * The sections of each collection, newest first (`GET /collections/{id}/sections`, API 1.5.0, pages of `limit`).
+   * Removing one is deleting it in the web app: an upload into it then answers `content.section-not-found`.
+   */
+  readonly sections: Map<string, Schemas['Section'][]>;
+  /** Gives a collection sections with these names (newest first); returns them. */
+  addSections(collectionId: string, ...names: string[]): Schemas['Section'][];
+  /** Every sections request, with its query. */
+  readonly sectionRequests: { readonly collectionId: string; readonly query: Record<string, string> }[];
+  /** While set, the sections answer only after this many milliseconds. */
+  sectionsDelayMs: number;
+  /** While true, the sections answer 500. */
+  sectionsFail: boolean;
+  /** The next upload is stored, but its answer never arrives (the connection is cut): a lost answer. */
+  loseNextAnswer: boolean;
   /** Every `POST /api/v1/images` request, also repeats. */
   readonly uploads: StubUpload[];
   /** The saved images. */
@@ -47,6 +62,7 @@ export interface StubUpload {
 export interface StubItem {
   readonly id: string;
   readonly collectionId: string | undefined;
+  readonly sectionId: string | undefined;
   readonly mode: string;
   /** How the stub "stored" it: `compressed` for `mode=original` while originals are off. */
   readonly storedAs: Schemas['StoredAs'];
@@ -94,6 +110,8 @@ export async function startMagnestStub(options: StubOptions = {}): Promise<Magne
   const collections: Schemas['CollectionName'][] = [];
   const uploads: StubUpload[] = [];
   const items: StubItem[] = [];
+  const sections = new Map<string, Schemas['Section'][]>();
+  const sectionRequests: MagnestStub['sectionRequests'][number][] = [];
   /** Idempotency: the first answer per key is given again (API 1.1.0). */
   const answered = new Map<string, { status: number; value: Schemas['ImageUploadResult'] }>();
   const info: Schemas['ServerInfo'] = {
@@ -109,6 +127,11 @@ export async function startMagnestStub(options: StubOptions = {}): Promise<Magne
   const handle = async (request: IncomingMessage, response: ServerResponse) => {
     const url = new URL(request.url ?? '/', 'http://stub');
     const route = `${request.method ?? 'GET'} ${url.pathname}`;
+    const sectionsOf = /^GET \/api\/v1\/collections\/([^/]+)\/sections$/.exec(route)?.[1];
+    if (sectionsOf !== undefined) {
+      await listSections(request, response, url, decodeURIComponent(sectionsOf));
+      return;
+    }
     switch (route) {
       case 'GET /api/v1/server/info': {
         json(response, 200, info);
@@ -226,6 +249,34 @@ export async function startMagnestStub(options: StubOptions = {}): Promise<Magne
     return false;
   };
 
+  const listSections = async (request: IncomingMessage, response: ServerResponse, url: URL, collectionId: string) => {
+    if (!authorized(request, response)) return;
+    const query = Object.fromEntries(url.searchParams);
+    sectionRequests.push({ collectionId, query });
+    if (stub.sectionsDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, stub.sectionsDelayMs));
+    if (stub.sectionsFail) {
+      problem(response, 500, 'internal');
+      return;
+    }
+    if (!collections.some((c) => c.id === collectionId)) {
+      problem(response, 404, 'content.collection-not-found');
+      return;
+    }
+    const limit = Number(query['limit'] ?? '50');
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      problem(response, 400, 'request.invalid');
+      return;
+    }
+    const all = sections.get(collectionId) ?? [];
+    const start = query['after'] === undefined ? 0 : Number(query['after']);
+    const end = start + limit;
+    const page: Schemas['SectionPage'] = {
+      items: all.slice(start, end),
+      ...(end < all.length ? { nextCursor: String(end) } : {}),
+    };
+    json(response, 200, page);
+  };
+
   const upload = async (request: IncomingMessage, response: ServerResponse, url: URL) => {
     const chunks: Buffer[] = [];
     for await (const chunk of request) chunks.push(chunk as Buffer);
@@ -251,6 +302,12 @@ export async function startMagnestStub(options: StubOptions = {}): Promise<Magne
       problem(response, 404, 'content.collection-not-found');
       return;
     }
+    const sectionId = query['sectionId'];
+    if (sectionId && !(sections.get(collectionId ?? '') ?? []).some((s) => s.id === sectionId)) {
+      // As core: checked after the collection; nothing is stored, so the key can be used again.
+      problem(response, 404, 'content.section-not-found');
+      return;
+    }
     const same = items.find((item) => item.bytes.equals(bytes));
     let answer: { status: number; value: Schemas['ImageUploadResult'] };
     if (same && query['duplicates'] !== 'save') {
@@ -259,6 +316,7 @@ export async function startMagnestStub(options: StubOptions = {}): Promise<Magne
       const item: StubItem = {
         id: uuid(),
         collectionId,
+        sectionId,
         mode: query['mode'] ?? '',
         storedAs: query['mode'] === 'original' && stub.originalsAllowed ? 'original' : 'compressed',
         fileName: query['fileName'],
@@ -279,6 +337,15 @@ export async function startMagnestStub(options: StubOptions = {}): Promise<Magne
       answer = { status: 201, value: { item: image, storedAs: item.storedAs } };
     }
     if (idempotencyKey) answered.set(idempotencyKey, answer);
+    if (stub.loseNextAnswer) {
+      // Cut in the middle of the answer: the browser repeats a request whose connection closed before any byte of
+      // the answer arrived, but not this one.
+      stub.loseNextAnswer = false;
+      response.writeHead(answer.status, { 'content-type': 'application/json', 'content-length': '4096' });
+      response.write('{"item":');
+      setTimeout(() => response.socket?.destroy(), 50);
+      return;
+    }
     json(response, answer.status, answer.value);
   };
 
@@ -319,6 +386,22 @@ export async function startMagnestStub(options: StubOptions = {}): Promise<Magne
     limits: { maxFileSize: 35_000_000, maxPixels: 100_000_000 },
     compression: { maxSide: 1024, quality: 95 },
     originalsAllowed: true,
+    sections,
+    addSections: (collectionId, ...names) => {
+      const created = names.map((name, i) => ({
+        id: uuid(),
+        collectionId,
+        name,
+        imageCount: 0,
+        createdAt: new Date(Date.now() - i * 1000).toISOString(),
+      }));
+      sections.set(collectionId, created);
+      return created;
+    },
+    sectionRequests,
+    sectionsDelayMs: 0,
+    sectionsFail: false,
+    loseNextAnswer: false,
     uploads,
     items,
   };

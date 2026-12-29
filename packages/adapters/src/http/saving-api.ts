@@ -9,10 +9,13 @@ import type {
   ImageUploader,
   SaveOptions,
   SaveOptionsReader,
+  SectionsApi,
+  SectionsPageResult,
   UploadProblem,
   UploadRequest,
   UploadResult,
 } from '@magnest-ext/core';
+import { SECTION_PAGE_LIMIT } from '@magnest-ext/core';
 import { bearer, problemCode, TOKEN_TIMEOUT_MS, trackedClient } from './requests';
 
 /** An upload sends the whole image; a slow home connection may need this long for a large one. */
@@ -23,10 +26,10 @@ type Client = ReturnType<typeof trackedClient>['client'];
 /**
  * What an app token may do with magnest-core's collections and images (`collections:read`, `images:write`):
  * `GET /api/v1/collection-names`, `POST /api/v1/collections`, `GET /api/v1/images/limits` (below API 1.2.0),
- * `GET /api/v1/images/save-options` (1.2.0) and `POST /api/v1/images`.
+ * `GET /api/v1/images/save-options` (1.2.0), `GET /api/v1/collections/{id}/sections` (1.5.0) and `POST /api/v1/images`.
  * The token goes only in the `Authorization` header; requests carry no cookies (`trackedClient`).
  */
-export class HttpSavingApi implements CollectionsApi, ImageLimitsReader, SaveOptionsReader, ImageUploader {
+export class HttpSavingApi implements CollectionsApi, ImageLimitsReader, SaveOptionsReader, SectionsApi, ImageUploader {
   constructor(private readonly fetchFn: typeof fetch = (...args) => fetch(...args)) {}
 
   listNames(origin: string, token: string): Promise<CallResult<readonly CollectionName[]>> {
@@ -109,6 +112,34 @@ export class HttpSavingApi implements CollectionsApi, ImageLimitsReader, SaveOpt
     });
   }
 
+  listSections(origin: string, token: string, collectionId: string, after?: string): Promise<SectionsPageResult> {
+    return this.call(origin, async (client): Promise<SectionsPageResult> => {
+      const { data, error, response } = await client.GET('/api/v1/collections/{collectionId}/sections', {
+        params: {
+          path: { collectionId },
+          query: { limit: SECTION_PAGE_LIMIT, ...(after === undefined ? {} : { after }) },
+        },
+        headers: bearer(token),
+        signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
+      });
+      if (!data) {
+        switch (problemCode(error)) {
+          case 'content.collection-not-found':
+            return { ok: false, problem: 'collection-not-found' };
+          case 'paging.cursor-invalid':
+            return { ok: false, problem: 'cursor-invalid' };
+          default:
+            return { ok: false, problem: callProblem(response.status) };
+        }
+      }
+      const items: unknown = data.items;
+      if (!Array.isArray(items) || !items.every(isSection)) return failed();
+      const sections = items.map(({ id, name, collectionId: of }) => ({ id, name, collectionId: of }));
+      const next = typeof data.nextCursor === 'string' && data.nextCursor !== '' ? data.nextCursor : undefined;
+      return { ok: true, value: next === undefined ? { sections } : { sections, next } };
+    });
+  }
+
   async upload(origin: string, token: string, request: UploadRequest, bytes: Uint8Array): Promise<UploadResult> {
     const result = await this.call(
       origin,
@@ -121,6 +152,7 @@ export class HttpSavingApi implements CollectionsApi, ImageLimitsReader, SaveOpt
               fileName: request.fileName,
               screenshot: request.screenshot,
               ...(request.collectionId === undefined ? {} : { collectionId: request.collectionId }),
+              ...(request.sectionId === undefined ? {} : { sectionId: request.sectionId }),
               ...(request.sourceUrl === undefined ? {} : { sourceUrl: request.sourceUrl }),
             },
             header: { 'Idempotency-Key': request.idempotencyKey },
@@ -180,6 +212,8 @@ function uploadProblem(status: number, error: unknown): UploadProblem {
       return 'unreadable';
     case 'content.collection-not-found':
       return 'collection-not-found';
+    case 'content.section-not-found':
+      return 'section-not-found';
     case 'content.upload-in-progress':
       return 'in-progress';
     default:
@@ -191,6 +225,14 @@ function isCollectionName(value: unknown): value is { id: string; name: string }
   if (typeof value !== 'object' || value === null) return false;
   const fields = value as Record<string, unknown>;
   return typeof fields['id'] === 'string' && typeof fields['name'] === 'string';
+}
+
+function isSection(value: unknown): value is { id: string; name: string; collectionId: string } {
+  if (typeof value !== 'object' || value === null) return false;
+  const fields = value as Record<string, unknown>;
+  return (
+    typeof fields['id'] === 'string' && typeof fields['name'] === 'string' && typeof fields['collectionId'] === 'string'
+  );
 }
 
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;

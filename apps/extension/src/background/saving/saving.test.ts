@@ -2,6 +2,8 @@ import {
   coreApi,
   createServerKeyPair,
   FakeImageTools,
+  problemResponse,
+  section,
   serverInfo,
   testImage,
   tokenGrant,
@@ -11,6 +13,7 @@ import {
 } from '@magnest-ext/testing';
 import { fakeBrowser } from '@webext-core/fake-browser';
 import { IDBFactory } from 'fake-indexeddb';
+import { http } from 'msw';
 import { setupServer } from 'msw/node';
 import { dataUrl, FakeSavingBrowser } from '../../test/fake-saving-browser';
 import { createBackground } from '../container';
@@ -327,5 +330,80 @@ describe('EXT-IMG-4: compression settings from the server (API 1.2.0)', () => {
     expect(outcome).toMatchObject({ kind: 'saved' });
     expect(outcome).not.toHaveProperty('compressedByServer');
     expect(uploads[0]?.query).toMatchObject({ mode: 'compressed' });
+  });
+});
+
+describe('EXT-IMG-2, CORE-SEC-9: sections through the background (API 1.5.0)', () => {
+  const mountains = { kind: 'collection', id: 'c-2', name: 'Mountains' } as const;
+  const all = Array.from({ length: 200 }, (_, i) => section('c-2', `s-${String(i)}`, `Section ${String(i)}`));
+
+  beforeEach(() => {
+    server.use(
+      coreApi(ORIGIN).serverInfo(
+        serverInfo({ apiVersion: '1.5.0', identity: { algorithm: 'ed25519', publicKey: key.publicKey } }),
+      ),
+      coreApi(ORIGIN).saveOptions(),
+      coreApi(ORIGIN).sections('c-2', all),
+    );
+  });
+
+  it('loads all 200 sections in two pages and saves into the chosen one', async () => {
+    const queries: Record<string, string>[] = [];
+    server.use(coreApi(ORIGIN).sections('c-2', all, queries));
+    const { background, shownId } = await setUp();
+    await background.onSaveClick(CLICK);
+    const saveId = shownId();
+
+    const answer = await background.api.getSections({ saveId, collectionId: 'c-2' });
+
+    expect(answer.kind === 'sections' && answer.sections).toHaveLength(200);
+    expect(queries).toEqual([{ limit: '100' }, { limit: '100', after: '100' }]);
+    const chosen = { id: 's-150', name: 'Section 150', collectionId: 'c-2' };
+    expect(
+      await background.api.saveImage({ id: saveId, choice: mountains, mode: 'compressed', section: chosen }),
+    ).toMatchObject({ kind: 'saved', section: 'Section 150' });
+    expect(uploads[0]?.query).toMatchObject({ collectionId: 'c-2', sectionId: 's-150' });
+  });
+
+  it('a section deleted while the popup is open: saved into the collection once, with the same key', async () => {
+    const { background, shownId } = await setUp();
+    await background.onSaveClick(CLICK);
+    server.use(
+      http.post(
+        `${ORIGIN}/api/v1/images`,
+        async ({ request }) => {
+          uploads.push({
+            query: Object.fromEntries(new URL(request.url).searchParams),
+            idempotencyKey: request.headers.get('idempotency-key'),
+            contentType: request.headers.get('content-type'),
+            authorization: request.headers.get('authorization'),
+            body: new Uint8Array(await request.arrayBuffer()),
+          });
+          return problemResponse(404, 'content.section-not-found');
+        },
+        { once: true },
+      ),
+    );
+
+    const outcome = await background.api.saveImage({
+      id: shownId(),
+      choice: mountains,
+      mode: 'compressed',
+      section: { id: 's-1', name: 'Peaks', collectionId: 'c-2' },
+    });
+
+    expect(outcome).toMatchObject({ kind: 'saved', target: mountains, sectionGone: 'Peaks' });
+    expect(uploads.map((upload) => upload.query['sectionId'])).toEqual(['s-1', undefined]);
+    expect(uploads[1]?.idempotencyKey).toBe(uploads[0]?.idempotencyKey);
+    expect(uploads[1]?.query['collectionId']).toBe('c-2');
+  });
+
+  it('answers nothing for a save that is not open, and never sends the token to the page', async () => {
+    const { background } = await setUp();
+
+    expect(await background.api.getSections({ saveId: 'gone', collectionId: 'c-2' })).toEqual({ kind: 'none' });
+    expect(JSON.stringify(await background.api.getSections({ saveId: 'gone', collectionId: 'c-2' }))).not.toContain(
+      'mgn_',
+    );
   });
 });

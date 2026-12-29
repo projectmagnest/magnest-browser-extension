@@ -78,6 +78,28 @@ export const coreApi = (origin: string) => ({
     ),
 
   /**
+   * `GET /api/v1/collections/{id}/sections` (API 1.5.0): `sections` in pages of `limit` (numeric cursors), or a problem
+   * code. Records each query.
+   */
+  sections: (
+    collectionId: string,
+    sections: Schemas['Section'][] | { status: number; code: string },
+    queries: Record<string, string>[] = [],
+  ) =>
+    http.get(`${origin}/api/v1/collections/${collectionId}/sections`, ({ request }) => {
+      const query = Object.fromEntries(new URL(request.url).searchParams);
+      queries.push(query);
+      if (!Array.isArray(sections)) return problem(sections.status, sections.code);
+      const start = Number(query['after'] ?? '0');
+      const end = start + Number(query['limit'] ?? '50');
+      const page: Schemas['SectionPage'] = {
+        items: sections.slice(start, end),
+        ...(end < sections.length ? { nextCursor: String(end) } : {}),
+      };
+      return HttpResponse.json(page);
+    }),
+
+  /**
    * `POST /api/v1/images`: saves (201, with `storedAs` when given), answers a duplicate (200) or a problem. Records
    * query, headers and body.
    */
@@ -125,6 +147,15 @@ export const saveOptions = (overrides: Partial<Schemas['SaveOptions']> = {}): Sc
   lastSaveMode: 'compressed',
   diskSpace: { state: 'ok' },
   ...overrides,
+});
+
+/** A section as the server answers it (CORE-SEC-1). */
+export const section = (collectionId: string, id: string, name: string): Schemas['Section'] => ({
+  id,
+  collectionId,
+  name,
+  imageCount: 0,
+  createdAt: '2026-12-27T10:00:00Z',
 });
 
 export const gridImage = (overrides: Partial<Schemas['GridImage']> = {}): Schemas['GridImage'] => ({

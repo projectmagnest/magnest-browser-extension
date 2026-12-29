@@ -1,4 +1,5 @@
 import {
+  connectedTab,
   connectToStub,
   expect,
   openedPage,
@@ -33,13 +34,8 @@ test.afterEach(async () => {
 });
 
 /** Connected to the stub, with the article open in a tab. */
-async function connectedArticle(context: BrowserContext, extensionId: string): Promise<Page> {
-  const settings = await openedPage(context, `chrome-extension://${extensionId}/options.html`);
-  await connectToStub(settings, server.address);
-  const page = await context.newPage();
-  await page.goto(site.articleUrl);
-  await page.bringToFront();
-  return page;
+function connectedArticle(context: BrowserContext, extensionId: string): Promise<Page> {
+  return connectedTab(context, extensionId, server.address, site.articleUrl);
 }
 
 test.describe('EXT-IMG-1: save an image with a right-click', () => {

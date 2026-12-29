@@ -7,6 +7,7 @@ import {
   FakeImageUploader,
   FakePendingSaveStore,
   FakeSavePreferencesStore,
+  FakeSectionsApi,
 } from './saving';
 
 /** The origin `nas:8080` answers at (HTTPS does not answer); the page an image is clicked on. */
@@ -33,12 +34,14 @@ export function fakeSavingWorld(options: { readonly apiVersion?: string } = {}) 
   const pending = new FakePendingSaveStore();
   const preferences = new FakeSavePreferencesStore();
   const images = new FakeImageTools();
+  const sections = new FakeSectionsApi();
   const deps: SavingDeps = {
     connections: world.store,
     resolver: world.resolver,
     collections: server,
     limits: server,
     saveOptions: server,
+    sections,
     uploader,
     pending,
     preferences,
@@ -46,5 +49,5 @@ export function fakeSavingWorld(options: { readonly apiVersion?: string } = {}) 
     crypto: world.crypto,
     now: world.now,
   };
-  return { ...world, server, uploader, pending, preferences, images, deps };
+  return { ...world, server, uploader, pending, preferences, images, sections, deps };
 }

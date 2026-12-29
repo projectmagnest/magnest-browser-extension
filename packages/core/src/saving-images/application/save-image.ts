@@ -1,5 +1,7 @@
 import { checkCollectionName, type CollectionName, type CollectionTarget } from '../domain/collections';
 import type { NotSavedReason, PendingSave, SaveChoice, SaveMode, SaveOutcome } from '../domain/save';
+import type { SectionChoice } from '../domain/sections';
+import { BASIC_FEATURES } from '../domain/server-features';
 import type { UploadProblem } from '../ports/server-api';
 import { err, ok, type Result } from '../../shared';
 import { markSignedOut, signedIn, type SavingDeps } from './deps';
@@ -8,6 +10,8 @@ export interface SaveRequest {
   readonly id: string;
   readonly choice: SaveChoice;
   readonly mode: SaveMode;
+  /** The section chosen under the list (CORE-SEC-9); sent only when it belongs to the chosen collection. */
+  readonly section?: SectionChoice;
 }
 
 type Server = { readonly origin: string; readonly token: string };
@@ -47,7 +51,15 @@ export class SaveImage {
       ...(last === undefined ? {} : { lastCollectionId: last }),
       ...(view.modeSwitch ? { mode } : {}),
     });
-    const save: PendingSave = { ...stored.save, sent: { target, mode } };
+    // Never a section of another collection, also when the popup's answers came in another order (EXT-IMG-2).
+    const section =
+      request.section &&
+      (view.features ?? BASIC_FEATURES).sections &&
+      target.kind === 'collection' &&
+      request.section.collectionId === target.id
+        ? { id: request.section.id, name: request.section.name }
+        : undefined;
+    const save: PendingSave = { ...stored.save, sent: { target, mode, ...(section ? { section } : {}) } };
     await this.deps.pending.update(save);
     return this.send(save, stored.bytes, 'hold');
   }
@@ -113,6 +125,7 @@ export class SaveImage {
       {
         mode: save.sent?.mode ?? 'original',
         ...(target.kind === 'collection' ? { collectionId: target.id } : {}),
+        ...(target.kind === 'collection' && save.sent?.section ? { sectionId: save.sent.section.id } : {}),
         duplicates,
         fileName: save.fileName,
         ...(isWebAddress(save.pageUrl) ? { sourceUrl: save.pageUrl } : {}),
@@ -122,6 +135,7 @@ export class SaveImage {
       bytes,
     );
     const itemUrl = (itemId: string) => `${server.origin}/items/${encodeURIComponent(itemId)}`;
+    const sent = save.sent;
     switch (result.kind) {
       case 'saved':
         await this.deps.pending.delete(save.id);
@@ -129,7 +143,9 @@ export class SaveImage {
           kind: 'saved',
           itemUrl: itemUrl(result.itemId),
           target,
-          ...(save.sent?.mode === 'original' && result.storedAs === 'compressed' ? { compressedByServer: true } : {}),
+          ...(sent?.mode === 'original' && result.storedAs === 'compressed' ? { compressedByServer: true } : {}),
+          ...(sent?.section ? { section: sent.section.name } : {}),
+          ...(sent?.sectionGone === undefined ? {} : { sectionGone: sent.sectionGone }),
         };
       case 'duplicate':
         return { kind: 'duplicate', itemUrl: itemUrl(result.itemId) };
@@ -137,6 +153,14 @@ export class SaveImage {
         if (result.problem === 'token-invalid') {
           await markSignedOut(this.deps.connections, server.token);
           return { kind: 'signed-out' };
+        }
+        if (result.problem === 'section-not-found' && sent?.section) {
+          // EXT-IMG-2: deleted before the image arrived. Nothing was saved and the key was released: the same key
+          // again, into the collection only. Kept in the save, so "Try again" never sends the section again.
+          const { section, ...rest } = sent;
+          const without: PendingSave = { ...save, sent: { ...rest, sectionGone: section.name } };
+          await this.deps.pending.update(without);
+          return this.upload(without, bytes, server, target, duplicates);
         }
         return notSaved(result.problem);
     }
@@ -152,6 +176,8 @@ const REASONS: Record<Exclude<UploadProblem, 'token-invalid'>, { reason: NotSave
   unsupported: { reason: 'unreadable', canRetry: false },
   unreadable: { reason: 'unreadable', canRetry: false },
   'collection-not-found': { reason: 'collection-gone', canRetry: false },
+  // Only without a section sent, which the server never answers so; counted as a failure.
+  'section-not-found': { reason: 'failed', canRetry: true },
 };
 
 function notSaved(problem: Exclude<UploadProblem, 'token-invalid'>): SaveOutcome {

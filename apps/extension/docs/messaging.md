@@ -22,19 +22,20 @@ settings, later the in-page UI) ask it through one typed interface.
 
 ## Operations
 
-| Operation                                                        | Use case                                        | Used by                       |
-| ---------------------------------------------------------------- | ----------------------------------------------- | ----------------------------- |
-| `getConnectionState`                                             | `GetConnectionState` (stored state, no network) | settings, popup (first paint) |
-| `checkConnection`                                                | `CheckConnection`                               | settings, popup               |
-| `startConnect(address)`, `startSignInAgain`                      | `StartConnecting`, `StartSigningInAgain`        | connect page, account section |
-| `finishConnect(result)`                                          | `FinishConnecting`                              | after the sign-in window      |
-| `addAddress`, `removeAddress`, `moveAddress`, `dismissLocalHint` | `manage-addresses.ts`                           | settings                      |
-| `signOut`, `changeServer({confirmed})`                           | `SignOut`, `ChangeServer`                       | settings                      |
-| `getSave(id)`                                                    | `GetSave`                                       | save popup                    |
-| `saveImage({id, choice, mode})`, `resendSave({id, duplicates})`  | `SaveImage`                                     | save popup, message           |
-| `cancelSave(id)`                                                 | `CancelSave`                                    | save popup                    |
-| `getOriginal(id)`, `allowOriginal(id)`                           | `SavingFlow` (permission window, read again)    | save popup, permission window |
-| `takeToolbarNotice`                                              | `SavingFlow` (`storage.session`)                | toolbar popup                 |
+| Operation                                                                 | Use case                                        | Used by                       |
+| ------------------------------------------------------------------------- | ----------------------------------------------- | ----------------------------- |
+| `getConnectionState`                                                      | `GetConnectionState` (stored state, no network) | settings, popup (first paint) |
+| `checkConnection`                                                         | `CheckConnection`                               | settings, popup               |
+| `startConnect(address)`, `startSignInAgain`                               | `StartConnecting`, `StartSigningInAgain`        | connect page, account section |
+| `finishConnect(result)`                                                   | `FinishConnecting`                              | after the sign-in window      |
+| `addAddress`, `removeAddress`, `moveAddress`, `dismissLocalHint`          | `manage-addresses.ts`                           | settings                      |
+| `signOut`, `changeServer({confirmed})`                                    | `SignOut`, `ChangeServer`                       | settings                      |
+| `getSave(id)`                                                             | `GetSave`                                       | save popup                    |
+| `saveImage({id, choice, mode, section?})`, `resendSave({id, duplicates})` | `SaveImage`                                     | save popup, message           |
+| `getSections({saveId, collectionId})`                                     | `ListSections`                                  | save popup (section choice)   |
+| `cancelSave(id)`                                                          | `CancelSave`                                    | save popup                    |
+| `getOriginal(id)`, `allowOriginal(id)`                                    | `SavingFlow` (permission window, read again)    | save popup, permission window |
+| `takeToolbarNotice`                                                       | `SavingFlow` (`storage.session`)                | toolbar popup                 |
 
 Besides messages, the save popup keeps a port named `magnest-save:<id>` (`SAVE_PORT_PREFIX`) open to the background:
 when it closes, the save is cancelled ([in-page UI](in-page-ui.md)).

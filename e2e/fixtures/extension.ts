@@ -81,6 +81,21 @@ export async function connectToStub(page: Page, address: string): Promise<void> 
   await expect(page.getByRole('heading', { name: 'You are connected' })).toBeVisible();
 }
 
+/** Connected to a stub server at `address`, with `url` open and in front in a new tab. */
+export async function connectedTab(
+  context: BrowserContext,
+  extensionId: string,
+  address: string,
+  url: string,
+): Promise<Page> {
+  const settings = await openedPage(context, `chrome-extension://${extensionId}/options.html`);
+  await connectToStub(settings, address);
+  const page = await context.newPage();
+  await page.goto(url);
+  await page.bringToFront();
+  return page;
+}
+
 interface E2EWorker {
   chrome: {
     tabs: {

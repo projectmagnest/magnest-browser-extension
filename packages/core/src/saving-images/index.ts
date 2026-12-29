@@ -3,6 +3,14 @@ export { CancelSave, CleanUpPendingSaves, GetSave, KeepSave } from './applicatio
 export { markSignedOut, type SavingDeps } from './application/deps';
 export { PrepareSave, type PrepareInput, type Prepared } from './application/prepare-save';
 export { SaveImage, type SaveRequest } from './application/save-image';
+export { ListSections, type SectionsRequest } from './application/list-sections';
+export {
+  filterSections,
+  SECTION_PAGE_LIMIT,
+  SECTION_PAGES_MAX,
+  type SectionChoice,
+  type SectionsAnswer,
+} from './domain/sections';
 export {
   checkCollectionName,
   collectionList,
@@ -42,6 +50,8 @@ export type {
   ImageLimitsReader,
   ImageUploader,
   SaveOptionsReader,
+  SectionsApi,
+  SectionsPageResult,
   UploadProblem,
   UploadRequest,
   UploadResult,
