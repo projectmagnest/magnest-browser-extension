@@ -5,12 +5,13 @@
 Playwright loads the E2E build of the extension (`apps/extension/.output/chrome-mv3-e2e`, see
 [manifest](../../apps/extension/docs/manifest-and-permissions.md#e2e-build)) into Chromium and drives its pages.
 
-| Suite  | Command         | Server                            | Page                                    |
-| ------ | --------------- | --------------------------------- | --------------------------------------- |
-| `stub` | `pnpm e2e`      | Stub servers started by the tests | [stub server](stub-server.md)           |
-| `core` | `pnpm e2e:core` | magnest-core's Docker image       | [against magnest-core](against-core.md) |
+| Suite    | Command                 | Server                                                             | Page                                    |
+| -------- | ----------------------- | ------------------------------------------------------------------ | --------------------------------------- |
+| `stub`   | `pnpm e2e`              | Stub servers started by the tests                                  | [stub server](stub-server.md)           |
+| `core`   | `pnpm e2e:core`         | magnest-core's Docker image                                        | [against magnest-core](against-core.md) |
+| `update` | `pnpm e2e:update [ref]` | Stub server; an older build (default `master`) updated to this one | [update test](update-test.md)           |
 
-Both commands build the E2E package first. First time: `pnpm --filter @magnest-ext/e2e e2e:install` (Chromium).
+The commands build the E2E package first. First time: `pnpm --filter @magnest-ext/e2e e2e:install` (Chromium).
 
 ## Fixtures (`fixtures/extension.ts`)
 
@@ -23,7 +24,9 @@ Both commands build the E2E package first. First time: `pnpm --filter @magnest-e
 - `setAllSites(page, allowed)`: whether "all websites" counts as allowed, to test "Get the original" (the E2E build
   has every site).
 - `pendingSaves(page)`: how many saves wait in the extension's IndexedDB.
-- `fixtures/core.ts`: the web session of the admin and `connectToCore(page)` for the `core` suite.
+- `connectedTab(context, extensionId, address, url)`: connected to a stub server, with `url` open in a new tab.
+- `fixtures/core.ts`: the web session of the admin and `connectToCore(page)` for the `core` suite; collections,
+  sections, hiding, and the images in them through the web API (`createCollection`, `hideCollection`, …).
 
 ## Rules
 

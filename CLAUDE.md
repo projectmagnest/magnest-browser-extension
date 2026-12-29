@@ -31,6 +31,7 @@ pnpm install          # + generates API types and token CSS, prepares WXT
 pnpm check            # format, lint, types, architecture rules, Vitest (+coverage gate), build, extension check, doc links
 pnpm test             # Vitest only (unit, integration, component)
 pnpm e2e              # Playwright, stub servers            pnpm e2e:core   # against magnest-core's image (Docker)
+pnpm e2e:update       # an older build (default master) updated to this one: stored data kept
 pnpm dev              # WXT dev mode                        pnpm build      # .output/chrome-mv3, edge-mv3
 pnpm build:local      # build + how to load/reload it in Chrome (--edge, --clean, --install)
 pnpm screenshot options.html <dir> [--type <text>]          # Claude's UI check (after build:e2e), see ui-testing skill

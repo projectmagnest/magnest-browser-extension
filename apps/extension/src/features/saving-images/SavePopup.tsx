@@ -11,7 +11,7 @@ import { Button, Card, Notice, SegmentedSwitch } from '@magnest-ext/ui';
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CollectionPicker } from './CollectionPicker';
-import { keyOf, type PickerValue } from './picker';
+import { keyOf, pickerKey, type PickerValue } from './picker';
 import { formatBytes } from './format';
 import styles from './SavePopup.module.css';
 import { SectionChoice } from './SectionChoice';
@@ -132,8 +132,7 @@ function ReadyPopup({
 
   const choose = (next: PickerValue | undefined) => {
     // "No section" again with every change of the collection (EXT-IMG-2).
-    if (next?.kind !== choice?.kind || (next?.kind === 'entry' && choice?.kind === 'entry' && next.key !== choice.key))
-      setSection(undefined);
+    if (pickerKey(next) !== pickerKey(choice)) setSection(undefined);
     setChoice(next);
   };
 

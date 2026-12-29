@@ -7,6 +7,8 @@ import { SECTIONS_REST_MS } from './picker';
 import styles from './SavePopup.module.css';
 import { SearchField } from './SearchField';
 
+const sectionsKey = (collectionId: string) => ['sections', collectionId] as const;
+
 /** The select's value for "No section"; section ids are UUIDs, so it never clashes with one. */
 const NO_SECTION = '';
 
@@ -41,7 +43,7 @@ export function SectionChoice({
 
   const sections = useQuery({
     // One query per collection: an answer for another collection never shows here.
-    queryKey: ['sections', collection.id],
+    queryKey: sectionsKey(collection.id),
     enabled: rested,
     staleTime: Infinity,
     queryFn: async (): Promise<SectionsAnswer> => {

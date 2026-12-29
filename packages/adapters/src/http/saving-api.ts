@@ -1,21 +1,21 @@
-import type {
-  CallProblem,
-  CallResult,
-  CollectionName,
-  CollectionsApi,
-  CreateCollectionResult,
-  ImageLimits,
-  ImageLimitsReader,
-  ImageUploader,
-  SaveOptions,
-  SaveOptionsReader,
-  SectionsApi,
-  SectionsPageResult,
-  UploadProblem,
-  UploadRequest,
-  UploadResult,
+import {
+  SECTION_PAGE_LIMIT,
+  type CallProblem,
+  type CallResult,
+  type CollectionName,
+  type CollectionsApi,
+  type CreateCollectionResult,
+  type ImageLimits,
+  type ImageLimitsReader,
+  type ImageUploader,
+  type SaveOptions,
+  type SaveOptionsReader,
+  type SectionsApi,
+  type SectionsPageResult,
+  type UploadProblem,
+  type UploadRequest,
+  type UploadResult,
 } from '@magnest-ext/core';
-import { SECTION_PAGE_LIMIT } from '@magnest-ext/core';
 import { bearer, problemCode, TOKEN_TIMEOUT_MS, trackedClient } from './requests';
 
 /** An upload sends the whole image; a slow home connection may need this long for a large one. */

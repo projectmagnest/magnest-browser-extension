@@ -8,6 +8,10 @@ const UNSORTED_KEY = 'unsorted';
 
 export const keyOf = (entry: CollectionTarget): string => (entry.kind === 'unsorted' ? UNSORTED_KEY : entry.id);
 
+/** One key per choice, to tell whether it changed: the entry's key, `new`, or nothing chosen. */
+export const pickerKey = (value: PickerValue | undefined): string | undefined =>
+  value?.kind === 'entry' ? value.key : value?.kind;
+
 /** The key one step from `selected` (the first when none of `keys` is selected), wrapping around. */
 export function arrowStep(keys: readonly string[], selected: string | undefined, step: 1 | -1): string | undefined {
   if (keys.length === 0) return undefined;

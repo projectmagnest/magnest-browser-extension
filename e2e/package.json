@@ -7,6 +7,7 @@
   "scripts": {
     "e2e": "pnpm --filter @magnest-ext/extension build:e2e && playwright test --project stub",
     "e2e:core": "pnpm --filter @magnest-ext/extension build:e2e && scripts/core-e2e.sh",
+    "e2e:update": "pnpm --filter @magnest-ext/extension build:e2e && scripts/update-e2e.sh",
     "e2e:install": "playwright install chromium",
     "typecheck": "tsc -p tsconfig.json",
     "screenshot": "node scripts/screenshot.ts"
