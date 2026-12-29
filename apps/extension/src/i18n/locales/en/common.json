@@ -105,6 +105,7 @@
     "collections": {
       "label": "Collection",
       "unsorted": "Unsorted",
+      "hidden": "Hidden",
       "search": "Search collections",
       "noMatch": "No collection matches",
       "new": "New collection",

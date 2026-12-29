@@ -110,7 +110,7 @@ export class PrepareSave {
     return {
       kind: 'ready',
       image,
-      collections: collectionList(names.value, preferences.lastCollectionId),
+      collections: collectionList(names.value, preferences.lastCollectionId, features.hidden),
       // EXT-IMG-4: a screenshot follows the switch like any other image.
       mode: originalsAllowed ? (preferences.mode ?? FIRST_MODE) : 'compressed',
       modeSwitch: originalsAllowed,

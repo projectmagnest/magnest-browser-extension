@@ -37,7 +37,15 @@ export class HttpSavingApi implements CollectionsApi, ImageLimitsReader, SaveOpt
       });
       if (!data) return { ok: false, problem: callProblem(response.status) };
       if (!Array.isArray(data) || !data.every(isCollectionName)) return { ok: false, problem: 'failed' };
-      return { ok: true, value: data.map(({ id, name }) => ({ id, name })) };
+      // `hidden` (API 1.5.0) only when true; anything else counts as shown.
+      return {
+        ok: true,
+        value: data.map(({ id, name, hidden }) => ({
+          id,
+          name,
+          ...(hidden === true ? { hidden: true as const } : {}),
+        })),
+      };
     });
   }
 

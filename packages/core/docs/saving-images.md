@@ -89,6 +89,11 @@ grow stay originals although compressed was chosen (CORE-IMG-3): that is not men
 Unsorted), then the others in the server's order; names the server reserves (Unsorted, Magpie) are left out. Above
 `SEARCH_ABOVE` (10) the popup shows a search field (`filterCollections`, case-insensitive, by part of the name).
 
+Hidden collections (API 1.5.0, CORE-HID-5): `GET /collection-names` marks them `hidden: true`; they keep their place
+(also as the last chosen) and their target carries `hidden`, so the popup shows the crossed-out eye and "Hidden", in
+the search results too (the search matches names only). On older servers no mark is shown (`collectionList(…,
+showHidden)` from `features.hidden`).
+
 `checkCollectionName(name, existing)` for "New collection": trimmed; `empty`; `too-long` above 100 characters
 (code points, as the server counts); `reserved`; `taken` (ignoring case). The server checks again; its answers map
 to the same problems. A new collection is created once per pending save, so a repeat never makes two.

@@ -52,6 +52,22 @@
   overflow-wrap: anywhere;
 }
 
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  /* With the space before it: 8px from the name, as in the mockup. */
+  margin-left: var(--space-1);
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--border);
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+  line-height: 18px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
 .action {
   color: var(--primary);
   font-weight: 600;

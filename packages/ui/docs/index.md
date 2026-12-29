@@ -6,20 +6,20 @@ React components and styles from the PRD's [UI kit](https://github.com/projectma
 the save popup on web pages included. Presentational only: no texts, no data, no i18n, no core (rule R6). Texts come in as
 props.
 
-| Component         | Use                                                                                                                   |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `Button`          | Primary / secondary / quiet / danger buttons, 44 px (36 px `small`)                                                   |
-| `TextField`       | Label, 44 px input, hint or error (`aria-invalid`, `aria-describedby`)                                                |
-| `Logo`            | The temporary mark and the product name; `small` for the toolbar popup                                                |
-| `PanelPage`       | A full page with one centered 520 px card (connect, connected mockups); `wide`: 720 px, top-aligned (settings)        |
-| `StatusLine`      | Coloured dot with a bold line and a muted line (toolbar popup states)                                                 |
-| `Icon`            | Line icons: `arrow-up`, `arrow-down`, `trash`, `settings`, `check-circle`, `info`, `plus`; decorative (`aria-hidden`) |
-| `IconButton`      | 36 px button with an icon; the label (prop) is its accessible name and tooltip                                        |
-| `Notice`          | Box with an icon, text and actions; `tone` `warning` (local-address hint, screenshot) or `danger` (limits)            |
-| `Card`            | The surface of the save popup and its message (border, radius, shadow); `compact` for messages                        |
-| `ChoiceList`      | Radio list in a framed box (collections), arrow keys, scrolls the chosen entry into view; `ChoiceListAction` row      |
-| `SegmentedSwitch` | Two or more options as one switch (Original / Compressed), a radio group                                              |
-| `Toast`           | The message after saving: tone icon, text, actions (`inline` for one action on the text's line)                       |
+| Component         | Use                                                                                                                                                                                                                                      |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`          | Primary / secondary / quiet / danger buttons, 44 px (36 px `small`)                                                                                                                                                                      |
+| `TextField`       | Label, 44 px input, hint or error (`aria-invalid`, `aria-describedby`)                                                                                                                                                                   |
+| `Logo`            | The temporary mark and the product name; `small` for the toolbar popup                                                                                                                                                                   |
+| `PanelPage`       | A full page with one centered 520 px card (connect, connected mockups); `wide`: 720 px, top-aligned (settings)                                                                                                                           |
+| `StatusLine`      | Coloured dot with a bold line and a muted line (toolbar popup states)                                                                                                                                                                    |
+| `Icon`            | Line icons: `arrow-up`, `arrow-down`, `trash`, `settings`, `check-circle`, `info`, `plus`, `eye-off`; decorative (`aria-hidden`)                                                                                                         |
+| `IconButton`      | 36 px button with an icon; the label (prop) is its accessible name and tooltip                                                                                                                                                           |
+| `Notice`          | Box with an icon, text and actions; `tone` `warning` (local-address hint, screenshot) or `danger` (limits)                                                                                                                               |
+| `Card`            | The surface of the save popup and its message (border, radius, shadow); `compact` for messages                                                                                                                                           |
+| `ChoiceList`      | Radio list in a framed box (collections), arrow keys, scrolls the chosen entry into view; `ChoiceListAction` row; a `tag` per entry (the "Hidden" pill: `--border` background, `--text-muted` text; the mockup's #B4BED3 is not a token) |
+| `SegmentedSwitch` | Two or more options as one switch (Original / Compressed), a radio group                                                                                                                                                                 |
+| `Toast`           | The message after saving: tone icon, text, actions (`inline` for one action on the text's line)                                                                                                                                          |
 
 `Button` and `TextField` are taken from magnest-core's web app, so both look the same.
 

@@ -4,11 +4,14 @@ import { err, ok, type Result } from '../../shared';
 export interface CollectionName {
   readonly id: string;
   readonly name: string;
+  /** Hidden from the library (API 1.5.0, CORE-HID-5); left out for collections that are shown. */
+  readonly hidden?: true;
 }
 
 /** Where an image goes: Unsorted (no collection) or one collection. */
 export type CollectionTarget =
-  { readonly kind: 'unsorted' } | { readonly kind: 'collection'; readonly id: string; readonly name: string };
+  | { readonly kind: 'unsorted' }
+  | { readonly kind: 'collection'; readonly id: string; readonly name: string; readonly hidden?: true };
 
 export const UNSORTED: CollectionTarget = { kind: 'unsorted' };
 
@@ -27,12 +30,22 @@ export interface CollectionList {
 
 /**
  * EXT-IMG-2: Unsorted first; the collection chosen last time next, and selected; then the others in the server's
- * order (newest addition first). The very first time, or when the last one is gone, Unsorted is selected.
+ * order (newest addition first). The very first time, or when the last one is gone, Unsorted is selected. Hidden
+ * collections keep their place and are marked (CORE-HID-5), only when `showHidden` (servers from API 1.5.0).
  */
-export function collectionList(names: readonly CollectionName[], lastChosenId?: string): CollectionList {
+export function collectionList(
+  names: readonly CollectionName[],
+  lastChosenId?: string,
+  showHidden = false,
+): CollectionList {
   const offered = names.filter((c) => !RESERVED.includes(c.name.toLowerCase()));
   const last = offered.find((c) => c.id === lastChosenId);
-  const toTarget = (c: CollectionName): CollectionTarget => ({ kind: 'collection', id: c.id, name: c.name });
+  const toTarget = (c: CollectionName): CollectionTarget => ({
+    kind: 'collection',
+    id: c.id,
+    name: c.name,
+    ...(showHidden && c.hidden ? { hidden: true } : {}),
+  });
   const rest = offered.filter((c) => c !== last).map(toTarget);
   const entries = last ? [UNSORTED, toTarget(last), ...rest] : [UNSORTED, ...rest];
   return { entries, selected: last ? toTarget(last) : UNSORTED, search: offered.length > SEARCH_ABOVE };

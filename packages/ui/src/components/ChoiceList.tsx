@@ -1,14 +1,18 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import styles from './ChoiceList.module.css';
+import { Icon, type IconName } from './Icon';
 
 export interface Choice {
   readonly id: string;
   readonly label: string;
+  /** A small pill after the label, part of the entry's name for screen readers ("Memes Hidden"). */
+  readonly tag?: { readonly text: string; readonly icon?: IconName };
 }
 
 /**
  * A boxed list of radio choices (mockup "Save popup": the collections). Arrow keys move the choice as in any radio
- * group; the chosen entry is scrolled into view. `footer` holds an action under the list ("New collection").
+ * group; the chosen entry is scrolled into view. `footer` holds an action under the list ("New collection"). An entry
+ * may carry a tag (mockup "a hidden collection": the crossed-out eye and "Hidden").
  */
 export function ChoiceList({
   label,
@@ -49,7 +53,17 @@ export function ChoiceList({
                 onChange(choice.id);
               }}
             />
-            <span className={styles['text']}>{choice.label}</span>
+            <span className={styles['text']}>
+              {choice.label}
+              {/* A real space: screen readers say "Memes Hidden", not "MemesHidden". */}
+              {choice.tag && ' '}
+              {choice.tag && (
+                <span className={styles['tag']}>
+                  {choice.tag.icon && <Icon name={choice.tag.icon} size={13} />}
+                  {choice.tag.text}
+                </span>
+              )}
+            </span>
           </label>
         ))}
       </div>

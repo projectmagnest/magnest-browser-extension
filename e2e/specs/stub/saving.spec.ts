@@ -278,6 +278,48 @@ test.describe('EXT-IMG-4: size, quality and originals from the server (API 1.2.0
   }
 });
 
+test.describe('EXT-IMG-2: hidden collections (API 1.5.0)', () => {
+  const MEMES = { id: '00000000-0000-4000-8000-0000000000c9', name: 'Memes', hidden: true } as const;
+
+  test('EXT-IMG-2: a hidden collection keeps its place, with "Hidden"; also in the search', async ({
+    context,
+    extensionId,
+  }) => {
+    await server.close();
+    server = await startMagnestStub({ info: { apiVersion: '1.5.0' } });
+    server.collections.push(
+      { id: '00000000-0000-4000-8000-0000000000c2', name: 'Mountains' },
+      MEMES,
+      ...Array.from({ length: 300 }, (_, i) => ({
+        id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+        name: `Board ${String(i)}`,
+      })),
+    );
+    const page = await connectedArticle(context, extensionId);
+    await saveFromMenu(page, `${site.origin}/lake.png`);
+    const popup = await savePopup(page);
+
+    const list = popup.getByRole('radiogroup', { name: 'Collection' });
+    await expect(list.getByRole('radio').nth(2)).toHaveAccessibleName('Memes Hidden');
+    await popup.getByRole('searchbox', { name: 'Search collections' }).fill('mem');
+    await expect(list.getByRole('radio', { name: 'Memes Hidden' })).toBeChecked();
+    await page.keyboard.press('Enter');
+
+    await expect(popup.getByText(/^Saved to Memes/)).toBeVisible();
+    expect(server.items[0]?.collectionId).toBe(MEMES.id);
+  });
+
+  test('EXT-IMG-2: no "Hidden" label on a server older than API 1.5.0', async ({ context, extensionId }) => {
+    server.collections.push(MEMES);
+    const page = await connectedArticle(context, extensionId);
+    await saveFromMenu(page, `${site.origin}/lake.png`);
+    const popup = await savePopup(page);
+
+    await expect(popup.getByRole('radio', { name: 'Memes', exact: true })).toBeVisible();
+    await expect(popup.getByText('Hidden')).toHaveCount(0);
+  });
+});
+
 test.describe('EXT-IMG-5: a screenshot when the image is blocked', () => {
   test('EXT-IMG-5: a blocked image is saved as a screenshot of the visible image, marked as such', async ({
     context,

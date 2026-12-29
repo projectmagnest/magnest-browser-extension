@@ -262,3 +262,23 @@ describe('EXT-IMG-4: size, quality and originals from the server (API 1.2.0)', (
     expect(result).not.toHaveProperty('view.optionsMissing');
   });
 });
+
+describe('EXT-IMG-2, CORE-HID-5: hidden collections by server version', () => {
+  it.each([
+    ['1.5.0', true],
+    ['1.4.0', false],
+  ] as const)('on API %s the mark is shown: %s', async (apiVersion, shown) => {
+    const world = fakeSavingWorld({ apiVersion });
+    world.server.names = [{ id: 'c-9', name: 'Memes', hidden: true }];
+
+    const result = await new PrepareSave(world.deps).run({
+      pageUrl: PAGE_URL,
+      imageUrl: IMAGE_URL,
+      file: testImage('png', 10, 10),
+    });
+
+    const view = result.kind === 'view' ? result.view : undefined;
+    const memes = view?.kind === 'ready' ? view.collections.entries[1] : undefined;
+    expect(memes).toEqual({ kind: 'collection', id: 'c-9', name: 'Memes', ...(shown ? { hidden: true } : {}) });
+  });
+});

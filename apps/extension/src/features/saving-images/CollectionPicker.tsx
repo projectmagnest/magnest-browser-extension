@@ -93,6 +93,10 @@ export function CollectionPicker({
         choices={visible.map((entry) => ({
           id: keyOf(entry),
           label: entry.kind === 'unsorted' ? unsorted : entry.name,
+          // CORE-HID-5: hidden collections keep their place, with the crossed-out eye and "Hidden".
+          ...(entry.kind === 'collection' && entry.hidden
+            ? { tag: { icon: 'eye-off' as const, text: t('saving.collections.hidden') } }
+            : {}),
         }))}
         value={selectedKey}
         onChange={(key) => {

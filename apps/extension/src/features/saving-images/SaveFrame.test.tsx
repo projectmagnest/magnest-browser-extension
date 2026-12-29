@@ -135,6 +135,53 @@ describe('EXT-IMG-2: choose a collection', () => {
   });
 });
 
+describe('EXT-IMG-2, CORE-HID-5: hidden collections', () => {
+  const withMemes = [
+    entries[0],
+    entries[1],
+    { kind: 'collection', id: 'c-9', name: 'Memes', hidden: true },
+    entries[2],
+  ] as const;
+
+  it('keeps a hidden collection in its place with the crossed-out eye and "Hidden", and saves into it', async () => {
+    const { user, services } = open(
+      ready({ collections: { entries: withMemes, selected: entries[1], search: false } }),
+    );
+
+    const list = await screen.findByRole('radiogroup', { name: 'Collection' });
+    expect(
+      within(list)
+        .getAllByRole('radio')
+        .map((radio) => radio.closest('label')?.textContent),
+    ).toEqual(['Unsorted', 'Mountains', 'Memes Hidden', 'Autumn palette']);
+    const memes = within(list).getByRole('radio', { name: 'Memes Hidden' });
+    expect(memes.closest('label')?.querySelector('svg')).not.toBeNull();
+    expect(within(list).getAllByText('Hidden')).toHaveLength(1);
+
+    await user.click(memes);
+    await user.keyboard('{Enter}');
+    expect(services.calls).toContain('saveImage s-1 c-9 compressed');
+  });
+
+  it('shows the label in the search results too', async () => {
+    const many = [
+      entries[0],
+      ...Array.from(
+        { length: 300 },
+        (_, i) => ({ kind: 'collection', id: `c-${String(i)}`, name: `Board ${String(i)}` }) as const,
+      ),
+      { kind: 'collection', id: 'c-memes', name: 'Memes', hidden: true } as const,
+    ];
+    const { user } = open(ready({ collections: { entries: many, selected: entries[0], search: true } }));
+
+    await user.type(await screen.findByRole('searchbox', { name: 'Search collections' }), 'mem');
+
+    const list = screen.getByRole('radiogroup', { name: 'Collection' });
+    expect(within(list).getByRole('radio', { name: 'Memes Hidden' })).toBeChecked();
+    expect(within(list).getAllByRole('radio')).toHaveLength(1);
+  });
+});
+
 describe('EXT-IMG-3: the keyboard', () => {
   it('Enter saves wherever the focus is; the arrow keys move through the list', async () => {
     const { user, services } = open(ready());

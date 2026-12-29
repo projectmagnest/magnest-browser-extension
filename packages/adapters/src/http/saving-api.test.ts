@@ -25,6 +25,27 @@ describe('EXT-IMG-2: collections', () => {
     expect(await api.listNames(origin, 'mgn_token')).toEqual({ ok: true, value: [{ id: 'c-1', name: 'Mountains' }] });
   });
 
+  it('CORE-HID-5: keeps the mark of hidden collections (API 1.5.0); anything but true counts as shown', async () => {
+    server.use(
+      http.get(`${origin}/api/v1/collection-names`, () =>
+        HttpResponse.json([
+          { id: 'c-1', name: 'Memes', hidden: true },
+          { id: 'c-2', name: 'Mountains' },
+          { id: 'c-3', name: 'Odd', hidden: 'yes' },
+        ]),
+      ),
+    );
+
+    expect(await api.listNames(origin, 't')).toEqual({
+      ok: true,
+      value: [
+        { id: 'c-1', name: 'Memes', hidden: true },
+        { id: 'c-2', name: 'Mountains' },
+        { id: 'c-3', name: 'Odd' },
+      ],
+    });
+  });
+
   it('is signed out for an ended token, failed for a broken answer, no answer when unreachable', async () => {
     server.use(coreApi(origin).collectionNames({ status: 401, code: 'auth.token-invalid' }));
     expect(await api.listNames(origin, 't')).toEqual({ ok: false, problem: 'token-invalid' });
