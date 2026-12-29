@@ -25,8 +25,12 @@ export interface MagnestStub extends StubServer {
   readonly publicKey: string;
   /** The user's collections, newest addition first (`collection-names`); `POST /collections` adds to the front. */
   readonly collections: Schemas['CollectionName'][];
-  /** `GET /api/v1/images/limits`; change it to refuse images. */
+  /** `GET /api/v1/images/limits` and the limits in the save options; change it to refuse images. */
   limits: Schemas['ImageLimits'];
+  /** The user's size and quality in `GET /api/v1/images/save-options` (API 1.2.0). */
+  compression: Schemas['CompressionSettings'];
+  /** False: an admin turned originals off; `mode=original` is stored compressed (CORE-IMG-16). */
+  originalsAllowed: boolean;
   /** Every `POST /api/v1/images` request, also repeats. */
   readonly uploads: StubUpload[];
   /** The saved images. */
@@ -44,6 +48,8 @@ export interface StubItem {
   readonly id: string;
   readonly collectionId: string | undefined;
   readonly mode: string;
+  /** How the stub "stored" it: `compressed` for `mode=original` while originals are off. */
+  readonly storedAs: Schemas['StoredAs'];
   readonly fileName: string | undefined;
   readonly sourceUrl: string | undefined;
   readonly screenshot: boolean;
@@ -186,6 +192,18 @@ export async function startMagnestStub(options: StubOptions = {}): Promise<Magne
         json(response, 200, stub.limits);
         return;
       }
+      case 'GET /api/v1/images/save-options': {
+        if (!authorized(request, response)) return;
+        const options: Schemas['SaveOptions'] = {
+          limits: stub.limits,
+          compression: stub.compression,
+          originalsAllowed: stub.originalsAllowed,
+          lastSaveMode: 'original',
+          diskSpace: { state: 'ok' },
+        };
+        json(response, 200, options);
+        return;
+      }
       case 'POST /api/v1/images': {
         if (!authorized(request, response)) return;
         await upload(request, response, url);
@@ -242,6 +260,7 @@ export async function startMagnestStub(options: StubOptions = {}): Promise<Magne
         id: uuid(),
         collectionId,
         mode: query['mode'] ?? '',
+        storedAs: query['mode'] === 'original' && stub.originalsAllowed ? 'original' : 'compressed',
         fileName: query['fileName'],
         sourceUrl: query['sourceUrl'],
         screenshot: query['screenshot'] === 'true',
@@ -257,7 +276,7 @@ export async function startMagnestStub(options: StubOptions = {}): Promise<Magne
         animatedPreview: false,
         savedAt: new Date().toISOString(),
       };
-      answer = { status: 201, value: { item: image } };
+      answer = { status: 201, value: { item: image, storedAs: item.storedAs } };
     }
     if (idempotencyKey) answered.set(idempotencyKey, answer);
     json(response, answer.status, answer.value);
@@ -298,6 +317,8 @@ export async function startMagnestStub(options: StubOptions = {}): Promise<Magne
     publicKey: key.publicKey,
     collections,
     limits: { maxFileSize: 35_000_000, maxPixels: 100_000_000 },
+    compression: { maxSide: 1024, quality: 95 },
+    originalsAllowed: true,
     uploads,
     items,
   };

@@ -79,8 +79,9 @@ describe('EXT-IMG-5: a screenshot when the image is blocked or not supported', (
       view: {
         kind: 'ready',
         image: { width: 760, height: 1026, format: 'png', screenshot: 'blocked' },
-        mode: 'original',
-        modeSwitch: false,
+        // EXT-IMG-4: a screenshot follows the switch like any other image.
+        mode: 'compressed',
+        modeSwitch: true,
         canGetOriginal: true,
       },
     });
@@ -174,5 +175,90 @@ describe('EXT-IMG-1, until the queue exists (EXT-QUEUE): the server is unreachab
     expect(await prepare.run({ pageUrl: PAGE_URL, imageUrl: IMAGE_URL, file: testImage('png', 1, 1) })).toMatchObject({
       view: { kind: 'signed-out' },
     });
+  });
+});
+
+describe('EXT-IMG-4: size, quality and originals from the server (API 1.2.0)', () => {
+  const file = () => testImage('jpeg', 1600, 2160, 1_800_000);
+
+  it('names the size and quality the server will use, with the switch', async () => {
+    const world = fakeSavingWorld({ apiVersion: '1.2.0' });
+    world.server.compression = { maxSide: 1280, quality: 90 };
+
+    const result = await new PrepareSave(world.deps).run({ pageUrl: PAGE_URL, imageUrl: IMAGE_URL, file: file() });
+
+    expect(result).toMatchObject({
+      view: {
+        kind: 'ready',
+        compression: { maxSide: 1280, quality: 90 },
+        originalsAllowed: true,
+        modeSwitch: true,
+        features: { saveOptions: true, sections: false, hidden: false },
+      },
+    });
+    expect(result).not.toHaveProperty('view.optionsMissing');
+  });
+
+  it('has no switch and compresses while the admin turned originals off, keeping the last choice', async () => {
+    const world = fakeSavingWorld({ apiVersion: '1.5.0' });
+    world.server.originalsAllowed = false;
+    world.preferences.byServer.set(SERVER_KEY, { mode: 'original' });
+
+    const result = await new PrepareSave(world.deps).run({ pageUrl: PAGE_URL, imageUrl: IMAGE_URL, file: file() });
+
+    expect(result).toMatchObject({ view: { mode: 'compressed', modeSwitch: false, originalsAllowed: false } });
+    expect(world.preferences.byServer.get(SERVER_KEY)).toEqual({ mode: 'original' });
+  });
+
+  it('brings the last choice back once originals are allowed again', async () => {
+    const world = fakeSavingWorld({ apiVersion: '1.5.0' });
+    world.preferences.byServer.set(SERVER_KEY, { mode: 'original' });
+
+    const result = await new PrepareSave(world.deps).run({ pageUrl: PAGE_URL, imageUrl: IMAGE_URL, file: file() });
+
+    expect(result).toMatchObject({ view: { mode: 'original', modeSwitch: true } });
+  });
+
+  it('checks the limits from the save options', async () => {
+    const world = fakeSavingWorld({ apiVersion: '1.2.0' });
+    world.server.limits = { maxFileSize: 1_000_000, maxPixels: 100_000_000 };
+
+    const result = await new PrepareSave(world.deps).run({ pageUrl: PAGE_URL, imageUrl: IMAGE_URL, file: file() });
+
+    expect(result).toMatchObject({ view: { kind: 'too-large', problem: { kind: 'file-too-large' } } });
+  });
+
+  it('can still save when the save options fail, and says what is missing', async () => {
+    const world = fakeSavingWorld({ apiVersion: '1.5.0' });
+    world.server.optionsProblem = 'failed';
+    world.server.limits = { maxFileSize: 1, maxPixels: 1 };
+
+    const result = await new PrepareSave(world.deps).run({ pageUrl: PAGE_URL, imageUrl: IMAGE_URL, file: file() });
+
+    expect(result).toMatchObject({ view: { kind: 'ready', optionsMissing: true, modeSwitch: true } });
+    expect(result).not.toHaveProperty('view.compression');
+  });
+
+  it('signs out when the save options say the token was ended', async () => {
+    const world = fakeSavingWorld({ apiVersion: '1.5.0' });
+    world.server.optionsProblem = 'token-invalid';
+
+    const result = await new PrepareSave(world.deps).run({ pageUrl: PAGE_URL, imageUrl: IMAGE_URL, file: file() });
+
+    expect(result).toMatchObject({ view: { kind: 'signed-out' } });
+    expect(world.store.connection).toMatchObject({ status: 'signed-out' });
+  });
+
+  it('works as before on a server older than API 1.2.0: limits only, no size or quality', async () => {
+    const world = fakeSavingWorld({ apiVersion: '1.1.0' });
+    world.server.optionsProblem = 'failed';
+
+    const result = await new PrepareSave(world.deps).run({ pageUrl: PAGE_URL, imageUrl: IMAGE_URL, file: file() });
+
+    expect(result).toMatchObject({
+      view: { kind: 'ready', modeSwitch: true, features: { saveOptions: false, sections: false, hidden: false } },
+    });
+    expect(result).not.toHaveProperty('view.compression');
+    expect(result).not.toHaveProperty('view.optionsMissing');
   });
 });

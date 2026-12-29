@@ -7,6 +7,8 @@ import type {
   ImageLimits,
   ImageLimitsReader,
   ImageUploader,
+  SaveOptions,
+  SaveOptionsReader,
   UploadProblem,
   UploadRequest,
   UploadResult,
@@ -20,10 +22,11 @@ type Client = ReturnType<typeof trackedClient>['client'];
 
 /**
  * What an app token may do with magnest-core's collections and images (`collections:read`, `images:write`):
- * `GET /api/v1/collection-names`, `POST /api/v1/collections`, `GET /api/v1/images/limits` and `POST /api/v1/images`.
+ * `GET /api/v1/collection-names`, `POST /api/v1/collections`, `GET /api/v1/images/limits` (below API 1.2.0),
+ * `GET /api/v1/images/save-options` (1.2.0) and `POST /api/v1/images`.
  * The token goes only in the `Authorization` header; requests carry no cookies (`trackedClient`).
  */
-export class HttpSavingApi implements CollectionsApi, ImageLimitsReader, ImageUploader {
+export class HttpSavingApi implements CollectionsApi, ImageLimitsReader, SaveOptionsReader, ImageUploader {
   constructor(private readonly fetchFn: typeof fetch = (...args) => fetch(...args)) {}
 
   listNames(origin: string, token: string): Promise<CallResult<readonly CollectionName[]>> {
@@ -71,6 +74,33 @@ export class HttpSavingApi implements CollectionsApi, ImageLimitsReader, ImageUp
     });
   }
 
+  readOptions(origin: string, token: string): Promise<CallResult<SaveOptions>> {
+    return this.call(origin, async (client): Promise<CallResult<SaveOptions>> => {
+      const { data, response } = await client.GET('/api/v1/images/save-options', {
+        headers: bearer(token),
+        signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
+      });
+      if (!data) return { ok: false, problem: callProblem(response.status) };
+      const { limits, compression, originalsAllowed } = data as Partial<typeof data>;
+      if (
+        !isCount(limits?.maxFileSize) ||
+        !isCount(limits.maxPixels) ||
+        !isCount(compression?.maxSide) ||
+        !isCount(compression.quality) ||
+        typeof originalsAllowed !== 'boolean'
+      )
+        return failed();
+      return {
+        ok: true,
+        value: {
+          limits: { maxFileSize: limits.maxFileSize, maxPixels: limits.maxPixels },
+          compression: { maxSide: compression.maxSide, quality: compression.quality },
+          originalsAllowed,
+        },
+      };
+    });
+  }
+
   async upload(origin: string, token: string, request: UploadRequest, bytes: Uint8Array): Promise<UploadResult> {
     const result = await this.call(
       origin,
@@ -94,8 +124,10 @@ export class HttpSavingApi implements CollectionsApi, ImageLimitsReader, ImageUp
           signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
         });
         if (data) {
-          if (response.status === 201 && typeof data.item?.id === 'string')
-            return { kind: 'saved', itemId: data.item.id };
+          if (response.status === 201 && typeof data.item?.id === 'string') {
+            const storedAs = data.storedAs === 'original' || data.storedAs === 'compressed' ? data.storedAs : undefined;
+            return { kind: 'saved', itemId: data.item.id, ...(storedAs ? { storedAs } : {}) };
+          }
           if (typeof data.duplicateOf?.itemId === 'string')
             return { kind: 'duplicate', itemId: data.duplicateOf.itemId };
           return { kind: 'problem', problem: 'failed' };

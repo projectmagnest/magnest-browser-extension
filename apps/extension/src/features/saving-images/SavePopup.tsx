@@ -158,21 +158,7 @@ function ReadyPopup({
           onNewName={setNewName}
           nameProblem={choice?.kind === 'new' ? nameProblem : undefined}
         />
-        {view.modeSwitch && (
-          <div className={styles['mode']}>
-            <SegmentedSwitch
-              label={t('saving.mode.label')}
-              name="mode"
-              options={[
-                { value: 'original', label: t('saving.mode.original') },
-                { value: 'compressed', label: t('saving.mode.compressed') },
-              ]}
-              value={mode}
-              onChange={setMode}
-            />
-            <p className={styles['hint']}>{t(`saving.mode.${mode}Hint`)}</p>
-          </div>
-        )}
+        <ModeChoice view={view} mode={mode} onMode={setMode} />
         <div className={styles['buttons']}>
           <Button variant="quiet" size="small" onClick={actions.onCancel}>
             {t('saving.cancel')}
@@ -182,6 +168,56 @@ function ReadyPopup({
           </Button>
         </div>
       </Card>
+    </div>
+  );
+}
+
+/**
+ * EXT-IMG-4: the switch with what each choice does, the size and quality the server will use (API 1.2.0), or no
+ * switch while the admin turned originals off (mockup save-popup-always-compressed.html).
+ */
+function ModeChoice({
+  view,
+  mode,
+  onMode,
+}: {
+  view: Extract<SaveView, { kind: 'ready' }>;
+  mode: SaveMode;
+  onMode: (mode: SaveMode) => void;
+}) {
+  const { t } = useTranslation();
+  const { compression } = view;
+  const missing = view.optionsMissing && <p className={styles['hint']}>{t('saving.mode.optionsMissing')}</p>;
+  if (!view.modeSwitch) {
+    // Without the switch only while originals are off, which the save options say together with the size and
+    // quality (a save stored by an older version of the extension: a screenshot, without a text).
+    if (view.originalsAllowed !== false || !compression) return null;
+    return (
+      <p className={styles['hint']}>
+        {t('saving.mode.alwaysCompressed', { side: compression.maxSide, quality: compression.quality })}
+      </p>
+    );
+  }
+  const hint =
+    mode === 'original'
+      ? t('saving.mode.originalHint')
+      : compression
+        ? t('saving.mode.compressedUpTo', { side: compression.maxSide, quality: compression.quality })
+        : t('saving.mode.compressedHint');
+  return (
+    <div className={styles['mode']}>
+      <SegmentedSwitch
+        label={t('saving.mode.label')}
+        name="mode"
+        options={[
+          { value: 'original', label: t('saving.mode.original') },
+          { value: 'compressed', label: t('saving.mode.compressed') },
+        ]}
+        value={mode}
+        onChange={onMode}
+      />
+      <p className={styles['hint']}>{hint}</p>
+      {missing}
     </div>
   );
 }

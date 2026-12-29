@@ -197,6 +197,87 @@ test.describe('EXT-IMG-2, 3, 4: collection, keyboard, quality', () => {
   });
 });
 
+test.describe('EXT-IMG-4: size, quality and originals from the server (API 1.2.0 and later)', () => {
+  test.beforeEach(async () => {
+    await server.close();
+    server = await startMagnestStub({ info: { apiVersion: '1.5.0' } });
+    server.collections.push({ id: '00000000-0000-4000-8000-0000000000c2', name: 'Mountains' });
+  });
+
+  test("EXT-IMG-4: the popup names the size and quality from the user's settings", async ({ context, extensionId }) => {
+    server.compression = { maxSide: 1280, quality: 90 };
+    const page = await connectedArticle(context, extensionId);
+
+    await saveFromMenu(page, `${site.origin}/lake.png`);
+    const popup = await savePopup(page);
+
+    await expect(
+      popup.getByText('Up to 1280 px on the longest side, 90% quality. The original is not kept.'),
+    ).toBeVisible();
+  });
+
+  test('EXT-IMG-4: no switch while the admin turned originals off; saved compressed, the last choice kept', async ({
+    context,
+    extensionId,
+  }) => {
+    const page = await connectedArticle(context, extensionId);
+    await saveFromMenu(page, `${site.origin}/lake.png`);
+    let popup = await savePopup(page);
+    await popup.getByText('Original', { exact: true }).click();
+    await popup.getByRole('button', { name: 'Save' }).click();
+    await expect(popup.getByText('Saved to Unsorted')).toBeVisible();
+
+    server.originalsAllowed = false;
+    await saveFromMenu(page, `${site.imageHost}/forest.png`);
+    popup = await savePopup(page, popup);
+    await expect(
+      popup.getByText(
+        'This server compresses images: up to 1024 px on the longest side, 95% quality. The original is not kept.',
+      ),
+    ).toBeVisible();
+    await expect(popup.getByRole('radiogroup', { name: 'Image quality' })).toHaveCount(0);
+    await page.keyboard.press('Enter');
+    await expect(popup.getByText('Saved to Unsorted')).toBeVisible();
+    expect(server.items[1]).toMatchObject({ mode: 'compressed', storedAs: 'compressed' });
+
+    server.originalsAllowed = true;
+    await saveFromMenu(page, `${site.origin}/lake.png`);
+    popup = await savePopup(page, popup);
+    await expect(popup.getByRole('radio', { name: 'Original' })).toBeChecked();
+  });
+
+  test('EXT-IMG-4: originals turned off after the popup opened: the message says the server compressed it', async ({
+    context,
+    extensionId,
+  }) => {
+    const page = await connectedArticle(context, extensionId);
+    await saveFromMenu(page, `${site.origin}/lake.png`);
+    const popup = await savePopup(page);
+    await popup.getByText('Original', { exact: true }).click();
+
+    server.originalsAllowed = false;
+    await popup.getByRole('button', { name: 'Save' }).click();
+
+    await expect(popup.getByText('Saved to Unsorted, compressed by the server')).toBeVisible();
+    expect(server.items[0]).toMatchObject({ mode: 'original', storedAs: 'compressed' });
+  });
+
+  for (const mode of ['Original', 'Compressed'] as const) {
+    test(`EXT-IMG-4, 5: a screenshot saved ${mode.toLowerCase()}`, async ({ context, extensionId }) => {
+      const page = await connectedArticle(context, extensionId);
+      await saveFromMenu(page, `${site.imageHost}/protected.png`);
+      const popup = await savePopup(page);
+      await expect(popup.getByText(/^Screenshot · \d+ × \d+ px$/)).toBeVisible();
+
+      await popup.getByText(mode, { exact: true }).click();
+      await popup.getByRole('button', { name: 'Save' }).click();
+
+      await expect(popup.getByText('Saved to Unsorted')).toBeVisible();
+      expect(server.items[0]).toMatchObject({ screenshot: true, mode: mode.toLowerCase() });
+    });
+  }
+});
+
 test.describe('EXT-IMG-5: a screenshot when the image is blocked', () => {
   test('EXT-IMG-5: a blocked image is saved as a screenshot of the visible image, marked as such', async ({
     context,
@@ -211,11 +292,12 @@ test.describe('EXT-IMG-5: a screenshot when the image is blocked', () => {
       popup.getByText('This website does not hand out the image, so a screenshot will be saved.'),
     ).toBeVisible();
     await expect(popup.getByText(/^Screenshot · \d+ × \d+ px$/)).toBeVisible();
-    await expect(popup.getByRole('radiogroup', { name: 'Image quality' })).toHaveCount(0);
+    // EXT-IMG-4: the screenshot follows the switch (first time: compressed).
+    await expect(popup.getByRole('radio', { name: 'Compressed' })).toBeChecked();
     await popup.getByRole('button', { name: 'Save' }).click();
 
     await expect(popup.getByText('Saved to Unsorted')).toBeVisible();
-    expect(server.items[0]).toMatchObject({ screenshot: true, mode: 'original', fileName: 'screenshot.png' });
+    expect(server.items[0]).toMatchObject({ screenshot: true, mode: 'compressed', fileName: 'screenshot.png' });
     expect(server.items[0]?.bytes.subarray(1, 4).toString('ascii')).toBe('PNG');
   });
 

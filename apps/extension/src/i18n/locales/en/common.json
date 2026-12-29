@@ -121,7 +121,10 @@
       "original": "Original",
       "compressed": "Compressed",
       "originalHint": "The file exactly as it is.",
-      "compressedHint": "Smaller file, high quality. The original is not kept."
+      "compressedHint": "Smaller file, high quality. The original is not kept.",
+      "compressedUpTo": "Up to {{side}} px on the longest side, {{quality}}% quality. The original is not kept.",
+      "alwaysCompressed": "This server compresses images: up to {{side}} px on the longest side, {{quality}}% quality. The original is not kept.",
+      "optionsMissing": "The server's compression settings could not be loaded. It applies them when the image arrives."
     },
     "cancel": "Cancel",
     "save": "Save",
@@ -139,6 +142,7 @@
     "toast": {
       "saving": "Saving…",
       "saved": "Saved to {{collection}}",
+      "savedCompressed": "Saved to {{collection}}, compressed by the server",
       "open": "Open",
       "duplicate": "This image is already in your library.",
       "saveAnyway": "Save anyway",

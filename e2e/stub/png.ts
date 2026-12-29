@@ -4,7 +4,16 @@ import { deflateSync } from 'node:zlib';
  * A real PNG (8-bit RGB) of `width` × `height` with a simple pattern, so browsers decode it and screenshots of it
  * are not blank. Test pages serve it as "the image".
  */
-export function png(width: number, height: number, colour: readonly [number, number, number] = [93, 124, 153]): Buffer {
+export function png(
+  width: number,
+  height: number,
+  colour: readonly [number, number, number] = [93, 124, 153],
+  /**
+   * Pseudo-random noise from this seed instead of the pattern: a photo-like file that compressing makes smaller
+   * (a plain pattern is so small as PNG that the server keeps it, CORE-IMG-3). Two seeds never give the same file.
+   */
+  noiseSeed?: number,
+): Buffer {
   const row = 1 + width * 3;
   const raw = Buffer.alloc(row * height);
   for (let y = 0; y < height; y++) {
@@ -16,6 +25,17 @@ export function png(width: number, height: number, colour: readonly [number, num
       raw[at + 1] = Math.min(255, colour[1] + light);
       raw[at + 2] = Math.min(255, colour[2] + light);
     }
+  }
+  if (noiseSeed !== undefined) {
+    let state = (noiseSeed % 2_147_483_647) + 1;
+    for (let y = 0; y < height; y++) {
+      for (let x = 1; x < row; x++) {
+        state = (state * 48_271) % 2_147_483_647;
+        // Smooth colours with some grain, like a photo.
+        raw[y * row + x] = Math.min(255, (raw[y * row + x] ?? 0) + (state % 48));
+      }
+    }
+    Buffer.from(String(noiseSeed), 'utf8').copy(raw, 1);
   }
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);

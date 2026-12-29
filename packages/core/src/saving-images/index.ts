@@ -19,6 +19,7 @@ export {
 export { imageFileName } from './domain/file-name';
 export { isSavableFormat, sniffImageFormat, type ImageFormat } from './domain/image-format';
 export { checkLimits, type ImageLimits, type LimitProblem } from './domain/image-limits';
+export type { CompressionSettings, SaveOptions } from './domain/save-options';
 export {
   FIRST_MODE,
   PENDING_SAVE_MAX_AGE_MS,
@@ -40,6 +41,7 @@ export type {
   CreateCollectionResult,
   ImageLimitsReader,
   ImageUploader,
+  SaveOptionsReader,
   UploadProblem,
   UploadRequest,
   UploadResult,

@@ -35,8 +35,9 @@ export class SaveImage {
       if (!name.ok) return { kind: 'name-problem', problem: name.error };
       target = { kind: 'new', name: name.value };
     }
-    // EXT-IMG-4, 5: a screenshot has no switch and is saved as it is.
-    const mode = view.modeSwitch ? request.mode : 'original';
+    // EXT-IMG-4: without the switch, originals are turned off (a save stored by an older version of the extension:
+    // a screenshot, saved as it is).
+    const mode: SaveMode = view.modeSwitch ? request.mode : view.originalsAllowed === false ? 'compressed' : 'original';
 
     const serverKey = stored.save.serverKey;
     const { lastCollectionId, ...kept } = await this.deps.preferences.load(serverKey);
@@ -124,7 +125,12 @@ export class SaveImage {
     switch (result.kind) {
       case 'saved':
         await this.deps.pending.delete(save.id);
-        return { kind: 'saved', itemUrl: itemUrl(result.itemId), target };
+        return {
+          kind: 'saved',
+          itemUrl: itemUrl(result.itemId),
+          target,
+          ...(save.sent?.mode === 'original' && result.storedAs === 'compressed' ? { compressedByServer: true } : {}),
+        };
       case 'duplicate':
         return { kind: 'duplicate', itemUrl: itemUrl(result.itemId) };
       case 'problem':

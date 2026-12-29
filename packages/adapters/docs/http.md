@@ -47,11 +47,13 @@ and Edge). Tested with RFC 7636's PKCE vector and real Ed25519 keys.
 | ------------------ | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `collectionNames`  | `GET /api/v1/collection-names`                                                                                 | names, `token-invalid`, `no-answer`                                               |
 | `createCollection` | `POST /api/v1/collections {name}`                                                                              | id, `empty`/`too-long`/`reserved`/`taken`, `token-invalid`, `no-answer`, `failed` |
-| `limits`           | `GET /api/v1/images/limits`                                                                                    | `maxFileSize`, `maxPixels`, `token-invalid`, `no-answer`                          |
-| `upload`           | `POST /api/v1/images?mode&collectionId&duplicates&fileName&sourceUrl&screenshot`, raw bytes, `Idempotency-Key` | `saved {itemId}` (201), `duplicate {itemId}` (200), or a problem                  |
+| `limits`           | `GET /api/v1/images/limits` (servers below API 1.2.0)                                                          | `maxFileSize`, `maxPixels`, `token-invalid`, `no-answer`                          |
+| `readOptions`      | `GET /api/v1/images/save-options` (API 1.2.0)                                                                  | limits, `compression {maxSide, quality}`, `originalsAllowed`; problems as above   |
+| `upload`           | `POST /api/v1/images?mode&collectionId&duplicates&fileName&sourceUrl&screenshot`, raw bytes, `Idempotency-Key` | `saved {itemId, storedAs?}` (201), `duplicate {itemId}` (200), or a problem       |
 
 Upload problems: 401 `token-invalid`; `storage.disk-full` → `disk-full`; `storage.image-too-large`,
 `-too-many-pixels` → `too-large`; `unsupported`, HEIC → `unsupported`; `unreadable`; `content.collection-not-found`;
 `upload-in-progress` (409, the same key still running) → `in-progress`; no answer → `no-answer`; anything else →
 `failed`. The body is sent as `application/octet-stream` (openapi-fetch's `bodySerializer` passes the bytes on).
-Timeouts: 10 s for the small calls, `UPLOAD_TIMEOUT_MS` (120 s) for uploads.
+`storedAs` (API 1.2.0) is kept only when it is `original` or `compressed`; the web app's `lastSaveMode` and the disk
+state of the save options are not used (the extension keeps its own last choice). Timeouts: 10 s for the small calls, `UPLOAD_TIMEOUT_MS` (120 s) for uploads.

@@ -93,7 +93,7 @@ export function SaveToast({ state, actions }: { state: ToastState; actions: Toas
       return (
         <div {...hold}>
           <Toast tone="success" actions={open(state.itemUrl)} inline>
-            {t('saving.toast.saved', {
+            {t(state.compressedByServer ? 'saving.toast.savedCompressed' : 'saving.toast.saved', {
               collection: state.target.kind === 'unsorted' ? t('saving.collections.unsorted') : state.target.name,
             })}
           </Toast>

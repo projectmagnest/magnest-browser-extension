@@ -13,10 +13,18 @@ import {
 export const SAVING_ORIGIN = 'http://nas:8080';
 export const PAGE_URL = 'https://photos.example/lake';
 
-/** A connected extension whose server proves itself at `http://nas:8080`, with fakes for everything saving needs. */
-export function fakeSavingWorld() {
+/**
+ * A connected extension whose server proves itself at `http://nas:8080`, with fakes for everything saving needs.
+ * `apiVersion` is the server's (default 1.1.0, the oldest the extension connects to).
+ */
+export function fakeSavingWorld(options: { readonly apiVersion?: string } = {}) {
   const world = fakeConnectingWorld({
-    info: { [SAVING_ORIGIN]: { kind: 'magnest', info: serverInfo() } },
+    info: {
+      [SAVING_ORIGIN]: {
+        kind: 'magnest',
+        info: serverInfo(options.apiVersion === undefined ? {} : { apiVersion: options.apiVersion }),
+      },
+    },
     proofs: { [SAVING_ORIGIN]: { key: SERVER_KEY } },
   });
   world.store.connection = connection();
@@ -30,6 +38,7 @@ export function fakeSavingWorld() {
     resolver: world.resolver,
     collections: server,
     limits: server,
+    saveOptions: server,
     uploader,
     pending,
     preferences,

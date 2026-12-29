@@ -191,8 +191,59 @@ describe('EXT-IMG-4: original or compressed', () => {
   });
 });
 
+describe('EXT-IMG-4: size, quality and originals from the server (API 1.2.0)', () => {
+  it('names the size and quality the server will use', async () => {
+    const { user } = open(ready({ compression: { maxSide: 1024, quality: 95 }, originalsAllowed: true }));
+
+    expect(
+      await screen.findByText('Up to 1024 px on the longest side, 95% quality. The original is not kept.'),
+    ).toBeVisible();
+    await user.click(screen.getByRole('radio', { name: 'Original' }));
+    expect(screen.getByText('The file exactly as it is.')).toBeVisible();
+  });
+
+  it('has no switch while the admin turned originals off, and says the server compresses', async () => {
+    const { user, services } = open(
+      ready({ compression: { maxSide: 1280, quality: 90 }, originalsAllowed: false, modeSwitch: false }),
+    );
+
+    expect(
+      await screen.findByText(
+        'This server compresses images: up to 1280 px on the longest side, 90% quality. The original is not kept.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('radiogroup', { name: 'Image quality' })).toBeNull();
+    await user.keyboard('{Enter}');
+    expect(services.calls).toContain('saveImage s-1 c-2 compressed');
+  });
+
+  it('says plainly when the compression settings could not be loaded, and still saves', async () => {
+    const { user, services } = open(ready({ optionsMissing: true, originalsAllowed: true }));
+
+    expect(
+      await screen.findByText(
+        "The server's compression settings could not be loaded. It applies them when the image arrives.",
+      ),
+    ).toBeVisible();
+    expect(screen.getByText('Smaller file, high quality. The original is not kept.')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(services.calls).toContain('saveImage s-1 c-2 compressed');
+  });
+
+  it('a screenshot has the switch too', async () => {
+    const { user, services } = open(
+      ready({ image: { ...image, screenshot: 'blocked' }, compression: { maxSide: 1024, quality: 95 } }),
+    );
+
+    const quality = await screen.findByRole('radiogroup', { name: 'Image quality' });
+    await user.click(within(quality).getByRole('radio', { name: 'Original' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(services.calls).toContain('saveImage s-1 c-2 original');
+  });
+});
+
 describe('EXT-IMG-5: a screenshot', () => {
-  it('says the website does not hand out the image, has no switch, and offers the original', async () => {
+  it('says the website does not hand out the image and offers the original', async () => {
     const { user, services } = open(
       ready({
         image: { ...image, screenshot: 'blocked', width: 760, height: 1026 },
@@ -205,7 +256,9 @@ describe('EXT-IMG-5: a screenshot', () => {
     expect(await screen.findByText('Screenshot · 760 × 1026 px')).toBeVisible();
     expect(screen.getByText('This website does not hand out the image, so a screenshot will be saved.')).toBeVisible();
     expect(screen.getByText('Your browser will ask once for access to all websites.')).toBeVisible();
+    // A save stored by the previous version of the extension: a screenshot without the switch, and no text.
     expect(screen.queryByRole('radiogroup', { name: 'Image quality' })).toBeNull();
+    expect(screen.queryByText(/This server compresses images/)).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Get the original' }));
     expect(services.calls).toContain('getOriginal s-1');
@@ -257,6 +310,23 @@ describe('EXT-IMG-6: the message after saving', () => {
     (document.activeElement as HTMLElement | null)?.blur();
     await act(() => vi.advanceTimersByTimeAsync(SAVED_MS + 100));
     expect(services.calls.at(-1)).toBe('closePopup');
+  });
+
+  it('says when the server compressed an image sent as the original', async () => {
+    const services = new FakeServices();
+    services.answers.saveOutcomes = [
+      {
+        kind: 'saved',
+        itemUrl: 'http://nas:8080/items/i-1',
+        target: { kind: 'collection', id: 'c-2', name: 'Mountains' },
+        compressedByServer: true,
+      },
+    ];
+    const { user } = open(ready({ mode: 'original' }), services);
+
+    await user.click(await screen.findByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Saved to Mountains, compressed by the server')).toBeVisible();
   });
 
   it('says when the image is already in the library, with "Save anyway" and "Open"', async () => {

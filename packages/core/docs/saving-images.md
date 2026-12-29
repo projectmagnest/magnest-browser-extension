@@ -4,7 +4,8 @@
 
 PRD: [saving images from a page](https://github.com/projectmagnest/magnest-prd/blob/main/features/browser-extension/saving-images.md)
 (EXT-IMG-1 to 7). Files: `src/saving-images/`. Needs core API 1.1.0 (`POST /api/v1/images` with `Idempotency-Key`,
-`screenshot`, `sourceUrl`; `GET /api/v1/images/limits`; `GET /api/v1/collection-names`).
+`screenshot`, `sourceUrl`; `GET /api/v1/images/limits`; `GET /api/v1/collection-names`); later APIs add features
+(see [server versions](#server-versions)).
 
 ## Server versions
 
@@ -42,8 +43,8 @@ bytes with the same `Idempotency-Key` (the server then never saves twice). Saved
 | Neither (the image is not visible)                                           | nothing      | `cannot-save-here` |
 
 - `sniffImageFormat` reads the magic bytes, never the address or `Content-Type`.
-- A screenshot is always sent as `original` (PNG) with `screenshot=true`; the quality switch is hidden
-  (`modeSwitch: false`).
+- A screenshot (PNG, `screenshot=true`) follows the switch like any other image (EXT-IMG-4). A pending save stored by
+  the previous version of the extension (no `originalsAllowed`, `modeSwitch: false`) is still sent as `original`.
 - `canGetOriginal` is true for `blocked` when reading from every website is not allowed yet: the popup offers
   "Get the original" (the permission window asks once for `http://*/*` and `https://*/*`, then the background reads
   the file again).
@@ -61,7 +62,26 @@ bytes with the same `Idempotency-Key` (the server then never saves twice). Saved
 | `cannot-save-here` | Nothing to save (frame, invisible image)                         | EXT-IMG-1  |
 | `gone`             | The pending save no longer exists (old, or already cancelled)    | —          |
 
-`checkLimits` compares bytes (`file-too-large`) and width × height (`too-many-pixels`) with `GET /images/limits`.
+`checkLimits` compares bytes (`file-too-large`) and width × height (`too-many-pixels`) with the server's limits.
+
+## Original or compressed (EXT-IMG-4)
+
+From API 1.2.0, `PrepareSave` reads `GET /images/save-options` instead of `GET /images/limits` (still one request,
+next to the collection names):
+
+| Save options              | Popup (`SaveView.ready`)                                                                                                               |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `originalsAllowed: true`  | the switch (`modeSwitch`), starting with the extension's last choice (else `compressed`); `compression` names the size and quality     |
+| `originalsAllowed: false` | no switch, `mode: compressed`; the last choice is **not** overwritten, so it comes back when originals are allowed again (CORE-IMG-16) |
+| failed (not 401)          | the switch, no `compression`, `optionsMissing: true`; limits not checked here (the server still refuses)                               |
+| 401                       | `signed-out`                                                                                                                           |
+| server below API 1.2.0    | limits from `GET /images/limits`; the switch with the generic text, as before                                                          |
+
+`SaveImage` sends `compressed` when there is no switch. The extension keeps its own last choice (`savePreferences`)
+and ignores the web app's `lastSaveMode`. The answer's `storedAs` is compared with what was sent: Original sent and
+stored compressed (originals turned off after the popup opened, or the options were missing) gives
+`compressedByServer: true` in the outcome, "Saved to …, compressed by the server". Animated images and files that would
+grow stay originals although compressed was chosen (CORE-IMG-3): that is not mentioned.
 
 ## Collections (EXT-IMG-2)
 
@@ -73,9 +93,8 @@ Unsorted), then the others in the server's order; names the server reserves (Uns
 (code points, as the server counts); `reserved`; `taken` (ignoring case). The server checks again; its answers map
 to the same problems. A new collection is created once per pending save, so a repeat never makes two.
 
-The last chosen collection and the quality are remembered per server (`SavePreferencesStore`); the first quality is
-`compressed` (`FIRST_MODE`, EXT-IMG-4). Not built: no switch when the admin turned originals off (CORE-IMG-16), and the
-compression settings (CORE-IMG-14): magnest-core has neither yet.
+The last chosen collection (per server) and the quality (for all servers) are remembered (`SavePreferencesStore`);
+the first quality is `compressed` (`FIRST_MODE`, EXT-IMG-4).
 
 ## File name
 
@@ -85,15 +104,15 @@ folder separators; with the format's extension if it has none; at most 255 chara
 
 ## Outcomes (EXT-IMG-6)
 
-| Server answer                                       | `SaveOutcome`                                             |
-| --------------------------------------------------- | --------------------------------------------------------- |
-| 201 `{item}`                                        | `saved` (item URL `<origin>/items/<id>`, target)          |
-| 200 `{duplicateOf}`                                 | `duplicate`; "Save anyway" resends with `duplicates=save` |
-| 401                                                 | `signed-out` (the connection is marked)                   |
-| no answer, `upload-in-progress`, other, `disk-full` | `not-saved`, can retry                                    |
-| `too-large`, `unsupported`, `unreadable`            | `not-saved`, cannot retry                                 |
-| `collection-not-found`                              | `not-saved` (`collection-gone`), cannot retry             |
-| name problems of a new collection                   | `name-problem` (the popup stays open)                     |
+| Server answer                                       | `SaveOutcome`                                                          |
+| --------------------------------------------------- | ---------------------------------------------------------------------- |
+| 201 `{item, storedAs?}`                             | `saved` (item URL `<origin>/items/<id>`, target, `compressedByServer`) |
+| 200 `{duplicateOf}`                                 | `duplicate`; "Save anyway" resends with `duplicates=save`              |
+| 401                                                 | `signed-out` (the connection is marked)                                |
+| no answer, `upload-in-progress`, other, `disk-full` | `not-saved`, can retry                                                 |
+| `too-large`, `unsupported`, `unreadable`            | `not-saved`, cannot retry                                              |
+| `collection-not-found`                              | `not-saved` (`collection-gone`), cannot retry                          |
+| name problems of a new collection                   | `name-problem` (the popup stays open)                                  |
 
 `sourceUrl` is sent only for `http(s)` pages. A `duplicate` does not say in which collection the image is: core's API
 answers only the item id (a request to core is noted in the PRD updates).
@@ -103,7 +122,8 @@ answers only the item id (a request to core is noted in the PRD updates).
 | Port                   | Adapter                                                                                       |
 | ---------------------- | --------------------------------------------------------------------------------------------- |
 | `CollectionsApi`       | `HttpSavingApi` ([HTTP](../../../packages/adapters/docs/http.md#saving-images-httpsavingapi)) |
-| `ImageLimitsReader`    | `HttpSavingApi`                                                                               |
+| `ImageLimitsReader`    | `HttpSavingApi` (below API 1.2.0)                                                             |
+| `SaveOptionsReader`    | `HttpSavingApi` (API 1.2.0)                                                                   |
 | `ImageUploader`        | `HttpSavingApi`                                                                               |
 | `PendingSaveStore`     | `IndexedDbPendingSaveStore` ([browser](../../../packages/adapters/docs/browser.md))           |
 | `SavePreferencesStore` | `BrowserSavePreferencesStore`                                                                 |

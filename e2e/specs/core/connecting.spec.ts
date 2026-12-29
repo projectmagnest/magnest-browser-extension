@@ -7,12 +7,15 @@ test.describe.configure({ mode: 'serial' });
 test('EXT-CONN-1, 4: connects to the real Magnest server through its sign-in page', async ({ openExtensionPage }) => {
   const { api } = await webSession();
   const page = await openExtensionPage('options.html');
+  // Other spec files connected their own extensions before.
+  const before = (await extensionDevices(api)).map((device) => device.id);
 
   await connectToCore(page);
 
   await expect(page.getByText(`Signed in as Alex on ${coreUrl.host}.`, { exact: false })).toBeVisible();
   // CORE-AUTH-8: the extension is a device of Alex.
-  expect((await extensionDevices(api)).map((device) => device.appName)).toEqual(['Magnest for Chrome']);
+  const added = (await extensionDevices(api)).filter((device) => !before.includes(device.id));
+  expect(added.map((device) => device.appName)).toEqual(['Magnest for Chrome']);
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByText('In use, works only at home')).toBeVisible();
   await api.dispose();

@@ -12,16 +12,24 @@ import type {
   PendingSaveStore,
   Rect,
   SavePreferences,
+  SaveOptions,
+  SaveOptionsReader,
   SavePreferencesStore,
   UploadRequest,
   UploadResult,
 } from '@magnest-ext/core';
 
-/** The server's collections and limits for one test; `problem` makes every call fail. */
-export class FakeCollectionsApi implements CollectionsApi, ImageLimitsReader {
+/**
+ * The server's collections, limits and save options for one test; `problem` makes every call fail,
+ * `optionsProblem` only the save options.
+ */
+export class FakeCollectionsApi implements CollectionsApi, ImageLimitsReader, SaveOptionsReader {
   names: CollectionName[] = [];
   limits: ImageLimits = { maxFileSize: 35_000_000, maxPixels: 100_000_000 };
+  compression = { maxSide: 1024, quality: 95 };
+  originalsAllowed = true;
   problem: CallProblem | undefined;
+  optionsProblem: CallProblem | undefined;
   createProblem: Exclude<CreateCollectionResult, { ok: true }>['problem'] | undefined;
   readonly created: string[] = [];
 
@@ -31,6 +39,13 @@ export class FakeCollectionsApi implements CollectionsApi, ImageLimitsReader {
 
   read(): Promise<CallResult<ImageLimits>> {
     return Promise.resolve(this.problem ? { ok: false, problem: this.problem } : { ok: true, value: this.limits });
+  }
+
+  readOptions(): Promise<CallResult<SaveOptions>> {
+    const problem = this.optionsProblem ?? this.problem;
+    if (problem) return Promise.resolve({ ok: false, problem });
+    const { limits, compression, originalsAllowed } = this;
+    return Promise.resolve({ ok: true, value: { limits, compression, originalsAllowed } });
   }
 
   create(_origin: string, _token: string, name: string): Promise<CreateCollectionResult> {

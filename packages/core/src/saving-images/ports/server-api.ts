@@ -1,6 +1,7 @@
 import type { CollectionName } from '../domain/collections';
 import type { ImageLimits } from '../domain/image-limits';
 import type { SaveMode } from '../domain/save';
+import type { SaveOptions } from '../domain/save-options';
 
 /** Problems any call with the token can have. */
 export type CallProblem = 'no-answer' | 'token-invalid' | 'failed';
@@ -18,9 +19,14 @@ export interface CollectionsApi {
   create(origin: string, token: string, name: string): Promise<CreateCollectionResult>;
 }
 
-/** `GET /api/v1/images/limits`. Never throws. */
+/** `GET /api/v1/images/limits`, for servers below API 1.2.0. Never throws. */
 export interface ImageLimitsReader {
   read(origin: string, token: string): Promise<CallResult<ImageLimits>>;
+}
+
+/** Never throws. */
+export interface SaveOptionsReader {
+  readOptions(origin: string, token: string): Promise<CallResult<SaveOptions>>;
 }
 
 export interface UploadRequest {
@@ -37,7 +43,8 @@ export type UploadProblem =
   CallProblem | 'disk-full' | 'too-large' | 'unsupported' | 'unreadable' | 'collection-not-found' | 'in-progress';
 
 export type UploadResult =
-  | { readonly kind: 'saved'; readonly itemId: string }
+  /** `storedAs`: how the server really stored it (API 1.2.0; missing from older servers). */
+  | { readonly kind: 'saved'; readonly itemId: string; readonly storedAs?: SaveMode }
   | { readonly kind: 'duplicate'; readonly itemId: string }
   | { readonly kind: 'problem'; readonly problem: UploadProblem };
 

@@ -210,11 +210,12 @@ describe('EXT-IMG-5: a screenshot when the image is blocked', () => {
     expect(images.crops).toEqual([{ x: 200, y: 100, width: 400, height: 200 }]);
     expect(await background.api.getSave(shownId())).toMatchObject({
       image: { screenshot: 'blocked', width: 400, height: 200 },
-      modeSwitch: false,
+      modeSwitch: true,
       canGetOriginal: true,
     });
+    // EXT-IMG-4: the screenshot follows the switch.
     await background.api.saveImage({ id: shownId(), choice: { kind: 'unsorted' }, mode: 'compressed' });
-    expect(uploads[0]?.query).toMatchObject({ screenshot: 'true', mode: 'original', fileName: 'screenshot.png' });
+    expect(uploads[0]?.query).toMatchObject({ screenshot: 'true', mode: 'compressed', fileName: 'screenshot.png' });
   });
 
   it('screenshots an SVG without offering the original', async () => {
@@ -291,5 +292,40 @@ describe('cleaning up', () => {
   it('removes pending saves nobody finished', async () => {
     const { background } = await setUp();
     expect(await background.cleanUpSaves()).toBe(0);
+  });
+});
+
+describe('EXT-IMG-4: compression settings from the server (API 1.2.0)', () => {
+  beforeEach(() => {
+    server.use(
+      coreApi(ORIGIN).serverInfo(
+        serverInfo({ apiVersion: '1.5.0', identity: { algorithm: 'ed25519', publicKey: key.publicKey } }),
+      ),
+      coreApi(ORIGIN).saveOptions({ compression: { maxSide: 1080, quality: 90 }, originalsAllowed: false }),
+      coreApi(ORIGIN).uploadImage({ kind: 'saved', storedAs: 'compressed' }, uploads),
+    );
+  });
+
+  it('shows the size and quality without a switch while originals are off, and saves compressed', async () => {
+    const { background, browser, shownId } = await setUp();
+    browser.frames.set(0, {
+      ...browser.frames.get(0),
+      viewport: { width: 1000, height: 800 },
+      file: dataUrl(testImage('jpeg', 1600, 2160, 5000)),
+    });
+
+    await background.onSaveClick(CLICK);
+
+    expect(await background.api.getSave(shownId())).toMatchObject({
+      kind: 'ready',
+      mode: 'compressed',
+      modeSwitch: false,
+      originalsAllowed: false,
+      compression: { maxSide: 1080, quality: 90 },
+    });
+    const outcome = await background.api.saveImage({ id: shownId(), choice: { kind: 'unsorted' }, mode: 'original' });
+    expect(outcome).toMatchObject({ kind: 'saved' });
+    expect(outcome).not.toHaveProperty('compressedByServer');
+    expect(uploads[0]?.query).toMatchObject({ mode: 'compressed' });
   });
 });

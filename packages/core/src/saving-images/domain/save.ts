@@ -1,6 +1,8 @@
 import type { CollectionList, CollectionNameProblem, CollectionTarget } from './collections';
 import type { ImageFormat } from './image-format';
 import type { LimitProblem } from './image-limits';
+import type { CompressionSettings } from './save-options';
+import type { ServerFeatures } from './server-features';
 
 /** EXT-IMG-4: the switch, as in the web app (CORE-IMG-3). The very first time: compressed. */
 export type SaveMode = 'original' | 'compressed';
@@ -27,10 +29,21 @@ export type SaveView =
       readonly image: ImageSummary;
       readonly collections: CollectionList;
       readonly mode: SaveMode;
-      /** No switch for a screenshot (EXT-IMG-4). */
+      /** The switch between original and compressed; none while the admin turned originals off (EXT-IMG-4). */
       readonly modeSwitch: boolean;
       /** "Get the original": a blocked image whose original the user may allow the extension to read. */
       readonly canGetOriginal: boolean;
+      /**
+       * What the server offers by its API version. The fields below are missing in saves stored by an older version
+       * of the extension (≤ 1 hour old), which are read as `BASIC_FEATURES`.
+       */
+      readonly features?: ServerFeatures;
+      /** The size and quality the server will use when compressing (API 1.2.0, CORE-IMG-14). */
+      readonly compression?: CompressionSettings;
+      /** False while the admin turned originals off: saved compressed (CORE-IMG-16). */
+      readonly originalsAllowed?: boolean;
+      /** The server's save options could not be loaded: limits not checked here, compression text without size. */
+      readonly optionsMissing?: boolean;
     }
   | { readonly kind: 'too-large'; readonly image: ImageSummary; readonly problem: LimitProblem }
   | { readonly kind: 'unreachable' | 'signed-out'; readonly image: ImageSummary }
@@ -58,7 +71,13 @@ export type SaveChoice = CollectionTarget | { readonly kind: 'new'; readonly nam
 
 /** What happened after "Save" (EXT-IMG-6, 7): the message on the page. */
 export type SaveOutcome =
-  | { readonly kind: 'saved'; readonly itemUrl: string; readonly target: CollectionTarget }
+  | {
+      readonly kind: 'saved';
+      readonly itemUrl: string;
+      readonly target: CollectionTarget;
+      /** Original was chosen, but the server stored it compressed (originals turned off meanwhile, CORE-IMG-16). */
+      readonly compressedByServer?: true;
+    }
   | { readonly kind: 'duplicate'; readonly itemUrl: string }
   | { readonly kind: 'not-saved'; readonly reason: NotSavedReason; readonly canRetry: boolean }
   | { readonly kind: 'signed-out' }

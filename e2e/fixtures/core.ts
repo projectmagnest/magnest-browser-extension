@@ -50,3 +50,30 @@ export async function connectToCore(page: Page): Promise<void> {
   await window.getByRole('button', { name: 'Connect' }).click();
   await expect(page.getByRole('heading', { name: 'You are connected' })).toBeVisible();
 }
+
+/** CORE-IMG-14: the user's own size and quality for compressed images. */
+export async function setImageSettings(settings: Schemas['ImageSettingsChange']): Promise<void> {
+  const { api, csrf } = await webSession();
+  const answer = await api.put('/api/v1/users/me/image-settings', { data: settings, headers: await csrf() });
+  expect(answer.ok()).toBe(true);
+}
+
+/** CORE-IMG-16: Admin › Images › "Always compress images" (Alex is the admin). */
+export async function setAlwaysCompress(alwaysCompress: boolean): Promise<void> {
+  const { api, csrf } = await webSession();
+  const current = (await (await api.get('/api/v1/admin/image-settings')).json()) as Schemas['ServerImageSettings'];
+  const answer = await api.put('/api/v1/admin/image-settings', {
+    data: { ...current, alwaysCompress },
+    headers: await csrf(),
+  });
+  expect(answer.ok()).toBe(true);
+}
+
+/** The item behind an "Open" address of the web app (`/items/<id>…`). */
+export async function itemOf(url: string): Promise<Schemas['ItemDetail']> {
+  const { api } = await webSession();
+  const id = new URL(url).pathname.split('/').at(-1) ?? '';
+  const answer = await api.get(`/api/v1/items/${id}`);
+  expect(answer.status()).toBe(200);
+  return (await answer.json()) as Schemas['ItemDetail'];
+}

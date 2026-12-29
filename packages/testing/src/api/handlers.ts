@@ -69,11 +69,23 @@ export const coreApi = (origin: string) => ({
   imageLimits: (limits: Schemas['ImageLimits'] = { maxFileSize: 35_000_000, maxPixels: 100_000_000 }) =>
     http.get(`${origin}/api/v1/images/limits`, () => HttpResponse.json(limits)),
 
+  /** `GET /api/v1/images/save-options` (API 1.2.0), or a problem code. */
+  saveOptions: (options: Partial<Schemas['SaveOptions']> | { status: number; code: string } = {}) =>
+    http.get(`${origin}/api/v1/images/save-options`, () =>
+      'status' in options && 'code' in options
+        ? problem(options.status, options.code)
+        : HttpResponse.json(saveOptions(options)),
+    ),
+
   /**
-   * `POST /api/v1/images`: saves (201), answers a duplicate (200) or a problem. Records query, headers and body.
+   * `POST /api/v1/images`: saves (201, with `storedAs` when given), answers a duplicate (200) or a problem. Records
+   * query, headers and body.
    */
   uploadImage: (
-    answer: { kind: 'saved' } | { kind: 'duplicate'; itemId: string } | { status: number; code: string },
+    answer:
+      | { kind: 'saved'; storedAs?: Schemas['StoredAs'] }
+      | { kind: 'duplicate'; itemId: string }
+      | { status: number; code: string },
     uploads: UploadRecord[] = [],
   ) =>
     http.post(`${origin}/api/v1/images`, async ({ request }) => {
@@ -89,7 +101,11 @@ export const coreApi = (origin: string) => ({
       if (answer.kind === 'duplicate') {
         return HttpResponse.json({ duplicateOf: { itemId: answer.itemId, savedAt: '2026-01-02T10:00:00Z' } });
       }
-      return HttpResponse.json({ item: gridImage() }, { status: 201 });
+      const saved: Schemas['ImageUploadResult'] = {
+        item: gridImage(),
+        ...(answer.storedAs ? { storedAs: answer.storedAs } : {}),
+      };
+      return HttpResponse.json(saved, { status: 201 });
     }),
 });
 
@@ -100,6 +116,16 @@ export interface UploadRecord {
   readonly authorization: string | null;
   readonly body: Uint8Array;
 }
+
+/** What magnest-core answers by default: its limits, 1024 px and 95 %, originals allowed, room on the disk. */
+export const saveOptions = (overrides: Partial<Schemas['SaveOptions']> = {}): Schemas['SaveOptions'] => ({
+  limits: { maxFileSize: 35_000_000, maxPixels: 100_000_000 },
+  compression: { maxSide: 1024, quality: 95 },
+  originalsAllowed: true,
+  lastSaveMode: 'compressed',
+  diskSpace: { state: 'ok' },
+  ...overrides,
+});
 
 export const gridImage = (overrides: Partial<Schemas['GridImage']> = {}): Schemas['GridImage'] => ({
   id: '00000000-0000-4000-8000-0000000000a1',

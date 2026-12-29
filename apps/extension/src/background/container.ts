@@ -117,6 +117,7 @@ export function createBackground(deps: BackgroundDeps): Background {
     resolver,
     collections: server,
     limits: server,
+    saveOptions: server,
     uploader: server,
     pending: new IndexedDbPendingSaveStore(deps.indexedDB),
     preferences: new BrowserSavePreferencesStore(deps.storage),

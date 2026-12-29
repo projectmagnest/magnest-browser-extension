@@ -74,6 +74,37 @@ describe('EXT-IMG-7: limits', () => {
   });
 });
 
+describe('EXT-IMG-4, 7: save options (API 1.2.0)', () => {
+  it('reads the limits, the size and quality, and whether originals are allowed', async () => {
+    server.use(coreApi(origin).saveOptions({ compression: { maxSide: 1280, quality: 90 }, originalsAllowed: false }));
+
+    expect(await api.readOptions(origin, 't')).toEqual({
+      ok: true,
+      value: {
+        limits: { maxFileSize: 35_000_000, maxPixels: 100_000_000 },
+        compression: { maxSide: 1280, quality: 90 },
+        originalsAllowed: false,
+      },
+    });
+  });
+
+  it('is signed out for an ended token, failed for a broken answer, no answer when unreachable', async () => {
+    server.use(coreApi(origin).saveOptions({ status: 401, code: 'auth.token-invalid' }));
+    expect(await api.readOptions(origin, 't')).toEqual({ ok: false, problem: 'token-invalid' });
+
+    server.use(coreApi(origin).saveOptions({ status: 500, code: 'internal' }));
+    expect(await api.readOptions(origin, 't')).toEqual({ ok: false, problem: 'failed' });
+
+    server.use(
+      http.get(`${origin}/api/v1/images/save-options`, () => HttpResponse.json({ limits: { maxFileSize: 1 } })),
+    );
+    expect(await api.readOptions(origin, 't')).toEqual({ ok: false, problem: 'failed' });
+
+    server.use(http.get(`${origin}/api/v1/images/save-options`, () => HttpResponse.error()));
+    expect(await api.readOptions(origin, 't')).toEqual({ ok: false, problem: 'no-answer' });
+  });
+});
+
 describe('EXT-IMG-1, 5, 6: upload', () => {
   const request = {
     mode: 'compressed',
@@ -125,6 +156,18 @@ describe('EXT-IMG-1, 5, 6: upload', () => {
       fileName: 'Lake at dawn.jpg',
       screenshot: 'true',
     });
+  });
+
+  it('reads how the server stored the image (API 1.2.0), and ignores an unknown value', async () => {
+    server.use(coreApi(origin).uploadImage({ kind: 'saved', storedAs: 'compressed' }));
+    expect(await api.upload(origin, 't', request, bytes)).toMatchObject({ kind: 'saved', storedAs: 'compressed' });
+
+    server.use(
+      http.post(`${origin}/api/v1/images`, () =>
+        HttpResponse.json({ item: { id: 'i-1' }, storedAs: 'squeezed' }, { status: 201 }),
+      ),
+    );
+    expect(await api.upload(origin, 't', request, bytes)).toEqual({ kind: 'saved', itemId: 'i-1' });
   });
 
   it('reads a duplicate', async () => {

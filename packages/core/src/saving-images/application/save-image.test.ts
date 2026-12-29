@@ -124,18 +124,73 @@ describe('EXT-IMG-2: save to a new collection', () => {
   });
 });
 
-describe('EXT-IMG-5: a screenshot', () => {
-  it('is sent as it is, marked as a screenshot', async () => {
+describe('EXT-IMG-4, 5: a screenshot follows the switch', () => {
+  it.each(['original', 'compressed'] as const)('is sent %s, marked as a screenshot', async (mode) => {
     const { world, id, save } = await setUp({ screenshot: true });
+
+    await save.run({ id, choice: { kind: 'unsorted' }, mode });
+
+    expect(world.uploader.uploads[0]?.request).toMatchObject({ mode, screenshot: true, fileName: 'screenshot.png' });
+    expect(world.preferences.byServer.get(SERVER_KEY)).toEqual({ mode });
+  });
+
+  it('is sent as it is when its save was stored by the previous version of the extension (no switch)', async () => {
+    const { world, id, save } = await setUp({ screenshot: true });
+    const stored = await world.pending.get(id);
+    if (stored?.save.view.kind !== 'ready') throw new Error('not ready');
+    // What the previous version stored: no features, no save options, a screenshot without the switch.
+    const previous = Object.fromEntries(
+      Object.entries(stored.save.view).filter(([field]) => !['features', 'originalsAllowed'].includes(field)),
+    ) as typeof stored.save.view;
+    await world.pending.update({ ...stored.save, view: { ...previous, mode: 'original', modeSwitch: false } });
 
     await save.run({ id, choice: { kind: 'unsorted' }, mode: 'compressed' });
 
-    expect(world.uploader.uploads[0]?.request).toMatchObject({
-      mode: 'original',
-      screenshot: true,
-      fileName: 'screenshot.png',
-    });
+    expect(world.uploader.uploads[0]?.request).toMatchObject({ mode: 'original', screenshot: true });
     expect(world.preferences.byServer.get(SERVER_KEY)).toEqual({});
+  });
+});
+
+describe('EXT-IMG-4: originals turned off by the admin (CORE-IMG-16)', () => {
+  it("saves compressed without changing the extension's own last choice", async () => {
+    const world = fakeSavingWorld({ apiVersion: '1.5.0' });
+    world.server.originalsAllowed = false;
+    world.preferences.byServer.set(SERVER_KEY, { mode: 'original' });
+    const prepared = await new PrepareSave(world.deps).run({
+      pageUrl: PAGE_URL,
+      imageUrl: 'https://img.example/lake.jpg',
+      screenshot: testImage('png', 760, 1026),
+    });
+    const id = prepared.kind === 'view' ? (prepared.id ?? '') : '';
+
+    await new SaveImage(world.deps).run({ id, choice: { kind: 'unsorted' }, mode: 'original' });
+
+    expect(world.uploader.uploads[0]?.request).toMatchObject({ mode: 'compressed', screenshot: true });
+    expect(world.preferences.byServer.get(SERVER_KEY)).toEqual({ mode: 'original' });
+  });
+});
+
+describe('EXT-IMG-6: the message says how the server stored the image', () => {
+  it('says the server compressed an image sent as the original', async () => {
+    const { world, id, save } = await setUp();
+    world.uploader.answers = [{ kind: 'saved', itemId: 'i-1', storedAs: 'compressed' }];
+
+    expect(await save.run({ id, choice: { kind: 'unsorted' }, mode: 'original' })).toMatchObject({
+      kind: 'saved',
+      compressedByServer: true,
+    });
+  });
+
+  it.each([
+    ['original', 'original'],
+    ['compressed', 'compressed'],
+    // An animated image or one that would grow stays the original (CORE-IMG-3): nothing to say.
+    ['compressed', 'original'],
+  ] as const)('says nothing more when sent %s and stored %s', async (mode, storedAs) => {
+    const { world, id, save } = await setUp();
+    world.uploader.answers = [{ kind: 'saved', itemId: 'i-1', storedAs }];
+
+    expect(await save.run({ id, choice: { kind: 'unsorted' }, mode })).not.toHaveProperty('compressedByServer');
   });
 });
 
