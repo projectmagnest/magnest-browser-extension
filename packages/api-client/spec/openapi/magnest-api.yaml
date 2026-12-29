@@ -5,7 +5,7 @@ openapi: 3.0.3
 info:
   title: Magnest API
   description: HTTP API of a Magnest server, used by the web app, the browser extension and the mobile apps.
-  version: 1.1.0
+  version: 1.5.0
 servers:
   - url: /
 tags:
@@ -33,16 +33,28 @@ tags:
     description: User management by admins (CORE-USER-4 to 10). Owned by the users context.
   - name: profile
     description: The signed-in user's own profile (CORE-USER-11). Owned by the users context.
+  - name: server-settings
+    description: Settings admins change in the web app (Admin › Images). Owned by the users context.
   - name: images
     description: Saving images (CORE-IMG). Owned by the content context.
   - name: library
     description: The user's library and Unsorted (CORE-LIB, CORE-COL-8). Owned by the content context.
   - name: collections
     description: The user's collections (CORE-COL). Owned by the content context.
+  - name: sections
+    description: The sections inside a collection (CORE-SEC). Owned by the content context.
+  - name: hidden-collections
+    description: Hiding collections from the library (CORE-HID). Owned by the content context.
   - name: items
     description: One saved image, its files and details (CORE-ITEM). Owned by the content context.
+  - name: compression
+    description: Compressing images that are already saved (CORE-COMP). Owned by the content context.
   - name: trash
     description: The user's trash (CORE-TRASH). Owned by the content context.
+  - name: updates
+    description: Admin › Updates, the check for new versions and the Update button (CORE-UPD). Owned by the updates context.
+  - name: update-state
+    description: Whether Magnest is being updated, for everyone's web app (CORE-UPD-5). Owned by the updates context.
 paths:
   /api/v1/server/info:
     $ref: './setup/setup.yaml#/paths/~1api~1v1~1server~1info'
@@ -120,6 +132,10 @@ paths:
     $ref: './users/users.yaml#/paths/~1api~1v1~1users~1me~1profile'
   /api/v1/users/me/image-save-mode:
     $ref: './users/users.yaml#/paths/~1api~1v1~1users~1me~1image-save-mode'
+  /api/v1/users/me/image-settings:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1users~1me~1image-settings'
+  /api/v1/admin/image-settings:
+    $ref: './users/users.yaml#/paths/~1api~1v1~1admin~1image-settings'
   /api/v1/users/me/email:
     $ref: './users/users.yaml#/paths/~1api~1v1~1users~1me~1email'
   /api/v1/images:
@@ -140,16 +156,44 @@ paths:
     $ref: './content/content.yaml#/paths/~1api~1v1~1collections'
   /api/v1/collections/{collectionId}:
     $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}'
+  /api/v1/collections/{collectionId}/hidden:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1hidden'
+  /api/v1/collections/{collectionId}/trash-check:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1trash-check'
   /api/v1/collections/{collectionId}/items:
     $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1items'
   /api/v1/collections/{collectionId}/items/removal:
     $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1items~1removal'
+  /api/v1/collections/{collectionId}/sections:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1sections'
+  /api/v1/collections/{collectionId}/sections/{sectionId}:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1sections~1{sectionId}'
+  /api/v1/collections/{collectionId}/sections/{sectionId}/restore:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1sections~1{sectionId}~1restore'
+  /api/v1/collections/{collectionId}/sections/{sectionId}/items:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1sections~1{sectionId}~1items'
+  /api/v1/collections/{collectionId}/item-sections:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1collections~1{collectionId}~1item-sections'
   /api/v1/items/{itemId}:
     $ref: './content/content.yaml#/paths/~1api~1v1~1items~1{itemId}'
   /api/v1/items/{itemId}/details:
     $ref: './content/content.yaml#/paths/~1api~1v1~1items~1{itemId}~1details'
   /api/v1/items/trash:
     $ref: './content/content.yaml#/paths/~1api~1v1~1items~1trash'
+  /api/v1/images/save-options:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1images~1save-options'
+  /api/v1/items/{itemId}/keep-original:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1items~1{itemId}~1keep-original'
+  /api/v1/items/{itemId}/compression:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1items~1{itemId}~1compression'
+  /api/v1/items/compression-estimate:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1items~1compression-estimate'
+  /api/v1/compression-runs:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1compression-runs'
+  /api/v1/compression-runs/{runId}:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1compression-runs~1{runId}'
+  /api/v1/compression-runs/{runId}/seen:
+    $ref: './content/content.yaml#/paths/~1api~1v1~1compression-runs~1{runId}~1seen'
   /api/v1/items/collection-count:
     $ref: './content/content.yaml#/paths/~1api~1v1~1items~1collection-count'
   /api/v1/items/{itemId}/file:
@@ -178,3 +222,15 @@ paths:
     $ref: './content/content.yaml#/paths/~1api~1v1~1trash~1collections~1{collectionId}'
   /api/v1/trash/emptying:
     $ref: './content/content.yaml#/paths/~1api~1v1~1trash~1emptying'
+  /api/v1/admin/updates:
+    $ref: './updates/updates.yaml#/paths/~1api~1v1~1admin~1updates'
+  /api/v1/admin/updates/settings:
+    $ref: './updates/updates.yaml#/paths/~1api~1v1~1admin~1updates~1settings'
+  /api/v1/admin/updates/checks:
+    $ref: './updates/updates.yaml#/paths/~1api~1v1~1admin~1updates~1checks'
+  /api/v1/admin/updates/dismissals:
+    $ref: './updates/updates.yaml#/paths/~1api~1v1~1admin~1updates~1dismissals'
+  /api/v1/admin/updates/runs:
+    $ref: './updates/updates.yaml#/paths/~1api~1v1~1admin~1updates~1runs'
+  /api/v1/updates/state:
+    $ref: './updates/updates.yaml#/paths/~1api~1v1~1updates~1state'

@@ -6,6 +6,19 @@ PRD: [saving images from a page](https://github.com/projectmagnest/magnest-prd/b
 (EXT-IMG-1 to 7). Files: `src/saving-images/`. Needs core API 1.1.0 (`POST /api/v1/images` with `Idempotency-Key`,
 `screenshot`, `sourceUrl`; `GET /api/v1/images/limits`; `GET /api/v1/collection-names`).
 
+## Server versions
+
+`serverFeatures(apiVersion)` decides what the popup offers, from the `server/info` that `ResolveServer` just read
+(never stored, so a server updated meanwhile gets the new features at once):
+
+| Feature                                                         | From API | Below it                         |
+| --------------------------------------------------------------- | -------- | -------------------------------- |
+| `saveOptions`: size and quality, originals turned off, storedAs | 1.2.0    | limits from `GET /images/limits` |
+| `sections`: the section choice, `sectionId`                     | 1.5.0    | no section choice                |
+| `hidden`: the "Hidden" label, a hidden duplicate                | 1.5.0    | no label                         |
+
+`BASIC_FEATURES` (none) is what a pending save stored by an older version of the extension is read as.
+
 ## The flow
 
 1. A right-click on an image: the background reads the image (or a screenshot of it), then `PrepareSave` checks it

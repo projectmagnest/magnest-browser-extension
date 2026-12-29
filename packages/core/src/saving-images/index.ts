@@ -45,3 +45,10 @@ export type {
   UploadResult,
 } from './ports/server-api';
 export type { PendingSaveStore, SavePreferences, SavePreferencesStore } from './ports/stores';
+export {
+  BASIC_FEATURES,
+  SAVE_OPTIONS_API,
+  SECTIONS_API,
+  serverFeatures,
+  type ServerFeatures,
+} from './domain/server-features';

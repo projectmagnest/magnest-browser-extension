@@ -173,6 +173,9 @@ export async function startMagnestStub(options: StubOptions = {}): Promise<Magne
           imageCount: 0,
           newestImages: [],
           createdAt: new Date().toISOString(),
+          sectionCount: 0,
+          imagesOutsideSections: 0,
+          hidden: false,
         };
         collections.unshift({ id: collection.id, name: collection.name });
         json(response, 201, collection);

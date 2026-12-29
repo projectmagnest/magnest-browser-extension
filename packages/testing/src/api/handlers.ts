@@ -59,6 +59,9 @@ export const coreApi = (origin: string) => ({
         imageCount: 0,
         newestImages: [],
         createdAt: '2026-12-22T10:00:00Z',
+        sectionCount: 0,
+        imagesOutsideSections: 0,
+        hidden: false,
       };
       return HttpResponse.json(collection, { status: 201 });
     }),
