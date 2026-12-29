@@ -131,14 +131,22 @@ folder separators; with the format's extension if it has none; at most 255 chara
 | 201 `{item, storedAs?}`                             | `saved` (item URL `<origin>/items/<id>`, target, `compressedByServer`, `section`, `sectionGone`) |
 | 404 `content.section-not-found`                     | sent again without the section, same key → `saved` with `sectionGone`                            |
 | 200 `{duplicateOf}`                                 | `duplicate`; "Save anyway" resends with `duplicates=save`                                        |
+| 200 `{duplicateOf: {collectionId}}` (API 1.5.0)     | `duplicate`, `hidden`, `itemUrl` `/items/<id>?in=collection&collectionId=<cid>` (CORE-HID-5)     |
+| 503 `updates.update-in-progress`                    | `not-saved` (`updating`), can retry                                                              |
 | 401                                                 | `signed-out` (the connection is marked)                                                          |
 | no answer, `upload-in-progress`, other, `disk-full` | `not-saved`, can retry                                                                           |
 | `too-large`, `unsupported`, `unreadable`            | `not-saved`, cannot retry                                                                        |
 | `collection-not-found`                              | `not-saved` (`collection-gone`), cannot retry                                                    |
 | name problems of a new collection                   | `name-problem` (the popup stays open)                                                            |
 
-`sourceUrl` is sent only for `http(s)` pages. A `duplicate` does not say in which collection the image is: core's API
-answers only the item id (a request to core is noted in the PRD updates).
+`sourceUrl` is sent only for `http(s)` pages. A `duplicate` names its collection only when the image is hidden from
+the library (`duplicateOf.collectionId`, API 1.5.0).
+
+What the message says comes from what the server accepted, never from the popup's choice alone: the collection and
+section the server saved into (it refuses a missing one, so a `saved` answer means it used them; `sectionGone` when
+it refused the section and the image went into the collection), `compressedByServer` from `storedAs`. A save into a
+collection that was hidden when the popup opened gets `collectionUrl` (`/collections/<id>`, "Open Memes"); core's
+answer does not say whether the image is hidden (requested in the PRD updates).
 
 ## Ports
 

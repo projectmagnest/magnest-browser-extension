@@ -134,7 +134,9 @@ export class SaveImage {
       },
       bytes,
     );
+    // `/items/{id}` is the web app's only address for an item; `in=collection` opens it inside a collection.
     const itemUrl = (itemId: string) => `${server.origin}/items/${encodeURIComponent(itemId)}`;
+    const collectionUrl = (collectionId: string) => `${server.origin}/collections/${encodeURIComponent(collectionId)}`;
     const sent = save.sent;
     switch (result.kind) {
       case 'saved':
@@ -146,9 +148,16 @@ export class SaveImage {
           ...(sent?.mode === 'original' && result.storedAs === 'compressed' ? { compressedByServer: true } : {}),
           ...(sent?.section ? { section: sent.section.name } : {}),
           ...(sent?.sectionGone === undefined ? {} : { sectionGone: sent.sectionGone }),
+          // Hidden as the server listed it when the popup opened; the answer itself does not say (PRD updates).
+          ...(target.kind === 'collection' && target.hidden ? { collectionUrl: collectionUrl(target.id) } : {}),
         };
       case 'duplicate':
-        return { kind: 'duplicate', itemUrl: itemUrl(result.itemId) };
+        if (result.collectionId === undefined) return { kind: 'duplicate', itemUrl: itemUrl(result.itemId) };
+        return {
+          kind: 'duplicate',
+          itemUrl: `${itemUrl(result.itemId)}?in=collection&collectionId=${encodeURIComponent(result.collectionId)}`,
+          hidden: true,
+        };
       case 'problem':
         if (result.problem === 'token-invalid') {
           await markSignedOut(this.deps.connections, server.token);
@@ -170,6 +179,7 @@ export class SaveImage {
 const REASONS: Record<Exclude<UploadProblem, 'token-invalid'>, { reason: NotSavedReason; canRetry: boolean }> = {
   'no-answer': { reason: 'no-answer', canRetry: true },
   'in-progress': { reason: 'busy', canRetry: true },
+  updating: { reason: 'updating', canRetry: true },
   failed: { reason: 'failed', canRetry: true },
   'disk-full': { reason: 'disk-full', canRetry: true },
   'too-large': { reason: 'too-large', canRetry: false },

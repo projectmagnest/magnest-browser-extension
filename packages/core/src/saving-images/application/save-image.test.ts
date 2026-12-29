@@ -377,3 +377,74 @@ describe('EXT-IMG-2, CORE-SEC-9: save into a section', () => {
     expect(second?.request.idempotencyKey).toBe(first?.request.idempotencyKey);
   });
 });
+
+describe('EXT-IMG-6, CORE-HID-5: what the message is told', () => {
+  async function inHidden() {
+    const world = fakeSavingWorld({ apiVersion: '1.5.0' });
+    world.server.names = [
+      { id: 'c-9', name: 'Memes', hidden: true },
+      { id: 'c-2', name: 'Mountains' },
+    ];
+    const prepared = await new PrepareSave(world.deps).run({
+      pageUrl: PAGE_URL,
+      imageUrl: 'https://img.example/lake.jpg',
+      file: testImage('jpeg', 100, 100),
+    });
+    const id = prepared.kind === 'view' ? (prepared.id ?? '') : '';
+    return { world, id, save: new SaveImage(world.deps) };
+  }
+  const memes = { kind: 'collection', id: 'c-9', name: 'Memes', hidden: true } as const;
+
+  it('saved only into a hidden collection: the collection\'s address for "Open Memes"', async () => {
+    const { id, save } = await inHidden();
+
+    expect(await save.run({ id, choice: memes, mode: 'compressed' })).toMatchObject({
+      kind: 'saved',
+      target: memes,
+      collectionUrl: `${SAVING_ORIGIN}/collections/c-9`,
+    });
+  });
+
+  it('a collection that is shown gets no collection address', async () => {
+    const { id, save } = await inHidden();
+
+    const outcome = await save.run({
+      id,
+      choice: { kind: 'collection', id: 'c-2', name: 'Mountains' },
+      mode: 'compressed',
+    });
+    expect(outcome).not.toHaveProperty('collectionUrl');
+  });
+
+  it('a duplicate hidden from the library opens inside its hidden collection', async () => {
+    const { world, id, save } = await inHidden();
+    world.uploader.answers = [{ kind: 'duplicate', itemId: 'old-1', collectionId: 'c-9' }];
+
+    expect(await save.run({ id, choice: { kind: 'unsorted' }, mode: 'compressed' })).toEqual({
+      kind: 'duplicate',
+      itemUrl: `${SAVING_ORIGIN}/items/old-1?in=collection&collectionId=c-9`,
+      hidden: true,
+    });
+  });
+
+  it('a normal duplicate opens the item', async () => {
+    const { world, id, save } = await inHidden();
+    world.uploader.answers = [{ kind: 'duplicate', itemId: 'old-1' }];
+
+    expect(await save.run({ id, choice: memes, mode: 'compressed' })).toEqual({
+      kind: 'duplicate',
+      itemUrl: `${SAVING_ORIGIN}/items/old-1`,
+    });
+  });
+
+  it('Q9: the server being updated can be tried again', async () => {
+    const { world, id, save } = await inHidden();
+    world.uploader.answers = [{ kind: 'problem', problem: 'updating' }];
+
+    expect(await save.run({ id, choice: memes, mode: 'compressed' })).toEqual({
+      kind: 'not-saved',
+      reason: 'updating',
+      canRetry: true,
+    });
+  });
+});

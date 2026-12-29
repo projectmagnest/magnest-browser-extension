@@ -28,6 +28,10 @@
   color: var(--primary);
 }
 
+.warning {
+  color: var(--warning);
+}
+
 .danger {
   color: var(--danger);
 }
@@ -51,8 +55,9 @@
 .text {
   flex: 1;
   min-width: 0;
-  font-size: 14px;
-  line-height: 20px;
+  /* As the mockups' message (saved.html): body size. */
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line-height);
 }
 
 .actions {

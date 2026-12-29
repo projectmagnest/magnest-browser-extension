@@ -168,8 +168,16 @@ export class HttpSavingApi implements CollectionsApi, ImageLimitsReader, SaveOpt
             const storedAs = data.storedAs === 'original' || data.storedAs === 'compressed' ? data.storedAs : undefined;
             return { kind: 'saved', itemId: data.item.id, ...(storedAs ? { storedAs } : {}) };
           }
-          if (typeof data.duplicateOf?.itemId === 'string')
-            return { kind: 'duplicate', itemId: data.duplicateOf.itemId };
+          const duplicate = data.duplicateOf;
+          if (typeof duplicate?.itemId === 'string') {
+            // `collectionId` (API 1.5.0) comes only for an image hidden from the library.
+            const hiddenIn = typeof duplicate.collectionId === 'string' ? duplicate.collectionId : undefined;
+            return {
+              kind: 'duplicate',
+              itemId: duplicate.itemId,
+              ...(hiddenIn === undefined ? {} : { collectionId: hiddenIn }),
+            };
+          }
           return { kind: 'problem', problem: 'failed' };
         }
         return { kind: 'problem', problem: uploadProblem(response.status, error) };
@@ -216,6 +224,8 @@ function uploadProblem(status: number, error: unknown): UploadProblem {
       return 'section-not-found';
     case 'content.upload-in-progress':
       return 'in-progress';
+    case 'updates.update-in-progress':
+      return 'updating';
     default:
       return 'failed';
   }

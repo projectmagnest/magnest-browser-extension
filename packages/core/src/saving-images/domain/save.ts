@@ -88,8 +88,11 @@ export type SaveOutcome =
       readonly section?: string;
       /** The name of the chosen section that was deleted meanwhile: saved into the collection only (EXT-IMG-2). */
       readonly sectionGone?: string;
+      /** Saved into a hidden collection (CORE-HID-5): "Open Memes" opens this, the collection in the web app. */
+      readonly collectionUrl?: string;
     }
-  | { readonly kind: 'duplicate'; readonly itemUrl: string }
+  /** `hidden`: already saved, but hidden from the library; `itemUrl` opens it inside its hidden collection. */
+  | { readonly kind: 'duplicate'; readonly itemUrl: string; readonly hidden?: true }
   | { readonly kind: 'not-saved'; readonly reason: NotSavedReason; readonly canRetry: boolean }
   | { readonly kind: 'signed-out' }
   /** The new collection's name is not allowed: the popup stays open and says why. */
@@ -97,7 +100,7 @@ export type SaveOutcome =
   | { readonly kind: 'gone' };
 
 export type NotSavedReason =
-  'no-answer' | 'disk-full' | 'unreadable' | 'too-large' | 'collection-gone' | 'busy' | 'failed';
+  'no-answer' | 'disk-full' | 'unreadable' | 'too-large' | 'collection-gone' | 'busy' | 'updating' | 'failed';
 
 /** A pending save older than this is removed (the popup was left open, or the worker stopped). */
 export const PENDING_SAVE_MAX_AGE_MS = 60 * 60 * 1000;

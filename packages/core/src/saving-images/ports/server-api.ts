@@ -59,12 +59,15 @@ export type UploadProblem =
   | 'unreadable'
   | 'collection-not-found'
   | 'section-not-found'
-  | 'in-progress';
+  | 'in-progress'
+  /** 503 `updates.update-in-progress` (API 1.3.0): the server is being updated. */
+  | 'updating';
 
 export type UploadResult =
   /** `storedAs`: how the server really stored it (API 1.2.0; missing from older servers). */
   | { readonly kind: 'saved'; readonly itemId: string; readonly storedAs?: SaveMode }
-  | { readonly kind: 'duplicate'; readonly itemId: string }
+  /** `collectionId` (API 1.5.0) only when the image is hidden from the library: the hidden collection to open it in. */
+  | { readonly kind: 'duplicate'; readonly itemId: string; readonly collectionId?: string }
   | { readonly kind: 'problem'; readonly problem: UploadProblem };
 
 /** `POST /api/v1/images` (body: the file). Never throws. */

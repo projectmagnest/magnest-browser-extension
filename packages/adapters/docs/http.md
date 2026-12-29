@@ -54,9 +54,10 @@ and Edge). Tested with RFC 7636's PKCE vector and real Ed25519 keys.
 
 Upload problems: 401 `token-invalid`; `storage.disk-full` → `disk-full`; `storage.image-too-large`,
 `-too-many-pixels` → `too-large`; `unsupported`, HEIC → `unsupported`; `unreadable`; `content.collection-not-found`;
-`content.section-not-found` → `section-not-found`;
+`content.section-not-found` → `section-not-found`; 503 `updates.update-in-progress` → `updating`;
 `upload-in-progress` (409, the same key still running) → `in-progress`; no answer → `no-answer`; anything else →
 `failed`. The body is sent as `application/octet-stream` (openapi-fetch's `bodySerializer` passes the bytes on).
 `storedAs` (API 1.2.0) is kept only when it is `original` or `compressed`; the web app's `lastSaveMode` and the disk
 state of the save options are not used (the extension keeps its own last choice). A section entry without a string
-`id`, `name` or `collectionId` makes the page `failed`; an empty `nextCursor` counts as the last page. Timeouts: 10 s for the small calls, `UPLOAD_TIMEOUT_MS` (120 s) for uploads.
+`id`, `name` or `collectionId` makes the page `failed`; an empty `nextCursor` counts as the last page. A
+duplicate keeps `duplicateOf.collectionId` (API 1.5.0, only for images hidden from the library). Timeouts: 10 s for the small calls, `UPLOAD_TIMEOUT_MS` (120 s) for uploads.

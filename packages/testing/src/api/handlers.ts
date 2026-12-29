@@ -106,7 +106,7 @@ export const coreApi = (origin: string) => ({
   uploadImage: (
     answer:
       | { kind: 'saved'; storedAs?: Schemas['StoredAs'] }
-      | { kind: 'duplicate'; itemId: string }
+      | { kind: 'duplicate'; itemId: string; collectionId?: string }
       | { status: number; code: string },
     uploads: UploadRecord[] = [],
   ) =>
@@ -121,7 +121,12 @@ export const coreApi = (origin: string) => ({
       });
       if ('status' in answer) return problem(answer.status, answer.code);
       if (answer.kind === 'duplicate') {
-        return HttpResponse.json({ duplicateOf: { itemId: answer.itemId, savedAt: '2026-01-02T10:00:00Z' } });
+        const duplicateOf: Schemas['DuplicateOf'] = {
+          itemId: answer.itemId,
+          savedAt: '2026-01-02T10:00:00Z',
+          ...(answer.collectionId === undefined ? {} : { collectionId: answer.collectionId }),
+        };
+        return HttpResponse.json({ duplicateOf });
       }
       const saved: Schemas['ImageUploadResult'] = {
         item: gridImage(),

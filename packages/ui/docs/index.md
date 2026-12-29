@@ -19,7 +19,7 @@ props.
 | `Card`            | The surface of the save popup and its message (border, radius, shadow); `compact` for messages                                                                                                                                           |
 | `ChoiceList`      | Radio list in a framed box (collections), arrow keys, scrolls the chosen entry into view; `ChoiceListAction` row; a `tag` per entry (the "Hidden" pill: `--border` background, `--text-muted` text; the mockup's #B4BED3 is not a token) |
 | `SegmentedSwitch` | Two or more options as one switch (Original / Compressed), a radio group                                                                                                                                                                 |
-| `Toast`           | The message after saving: tone icon, text, actions (`inline` for one action on the text's line)                                                                                                                                          |
+| `Toast`           | The message after saving: tone icon (`success`, `info`, `warning`, `danger`, `busy`), text in body size, actions (`inline` for one action on the text's line)                                                                            |
 
 `Button` and `TextField` are taken from magnest-core's web app, so both look the same.
 

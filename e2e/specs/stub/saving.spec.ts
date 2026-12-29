@@ -305,6 +305,74 @@ test.describe('EXT-IMG-2: hidden collections (API 1.5.0)', () => {
     expect(server.items[0]?.collectionId).toBe(MEMES.id);
   });
 
+  test('EXT-IMG-6: saved into a hidden collection: "hidden from the library"; "Open Memes" opens the collection', async ({
+    context,
+    extensionId,
+  }) => {
+    await server.close();
+    server = await startMagnestStub({ info: { apiVersion: '1.5.0' } });
+    server.collections.push(MEMES);
+    const page = await connectedArticle(context, extensionId);
+    await saveFromMenu(page, `${site.origin}/lake.png`);
+    const popup = await savePopup(page);
+    await popup.getByRole('radio', { name: 'Memes Hidden' }).check();
+    await page.keyboard.press('Enter');
+
+    await expect(popup.getByText('Saved to Memes, hidden from the library', { exact: true })).toBeVisible();
+    const opened = context.waitForEvent('page');
+    await popup.getByRole('button', { name: 'Open Memes' }).click();
+    expect((await opened).url()).toBe(`${server.origin}/collections/${MEMES.id}`);
+  });
+
+  test('EXT-IMG-6: a duplicate in a hidden collection says so and opens there; "Save anyway" saves once', async ({
+    context,
+    extensionId,
+  }) => {
+    await server.close();
+    server = await startMagnestStub({ info: { apiVersion: '1.5.0' } });
+    server.collections.push(MEMES, { id: '00000000-0000-4000-8000-0000000000c2', name: 'Mountains' });
+    const page = await connectedArticle(context, extensionId);
+
+    // First saved into the hidden collection, then the same image again.
+    await saveFromMenu(page, `${site.origin}/lake.png`);
+    let popup = await savePopup(page);
+    await popup.getByRole('radio', { name: 'Memes Hidden' }).check();
+    await page.keyboard.press('Enter');
+    await expect(popup.getByText(/^Saved to Memes/)).toBeVisible();
+    await saveFromMenu(page, `${site.origin}/lake.png`);
+    popup = await savePopup(page, popup);
+    await popup.getByRole('radio', { name: 'Mountains' }).check();
+    await page.keyboard.press('Enter');
+
+    await expect(popup.getByText('Already saved, in a hidden collection')).toBeVisible();
+    const hiddenItem = server.items[0]?.id ?? '';
+    const opened = context.waitForEvent('page');
+    await popup.getByRole('button', { name: 'Open' }).click();
+    expect((await opened).url()).toBe(`${server.origin}/items/${hiddenItem}?in=collection&collectionId=${MEMES.id}`);
+    await popup.getByRole('button', { name: 'Save anyway' }).click();
+    await expect(popup.getByText('Saved to Mountains', { exact: true })).toBeVisible();
+    expect(server.items).toHaveLength(2);
+    const keys = server.uploads.slice(1).map((upload) => upload.idempotencyKey);
+    expect(new Set(keys).size).toBe(1);
+  });
+
+  test('EXT-IMG-7: the server being updated: says so; "Try again" saves once it is back', async ({
+    context,
+    extensionId,
+  }) => {
+    const page = await connectedArticle(context, extensionId);
+    await saveFromMenu(page, `${site.origin}/lake.png`);
+    const popup = await savePopup(page);
+    server.updating = true;
+    await page.keyboard.press('Enter');
+
+    await expect(popup.getByText('Not saved: the server is being updated. Try again in a few minutes.')).toBeVisible();
+    server.updating = false;
+    await popup.getByRole('button', { name: 'Try again' }).click();
+    await expect(popup.getByText(/^Saved to/)).toBeVisible();
+    expect(server.items).toHaveLength(1);
+  });
+
   test('EXT-IMG-2: no "Hidden" label on a server older than API 1.5.0', async ({ context, extensionId }) => {
     server.collections.push(MEMES);
     const page = await connectedArticle(context, extensionId);

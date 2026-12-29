@@ -46,6 +46,8 @@ export interface MagnestStub extends StubServer {
   sectionsFail: boolean;
   /** The next upload is stored, but its answer never arrives (the connection is cut): a lost answer. */
   loseNextAnswer: boolean;
+  /** While true, uploads answer 503 `updates.update-in-progress` (API 1.3.0). */
+  updating: boolean;
   /** Every `POST /api/v1/images` request, also repeats. */
   readonly uploads: StubUpload[];
   /** The saved images. */
@@ -264,7 +266,7 @@ export async function startMagnestStub(options: StubOptions = {}): Promise<Magne
     }
     const limit = Number(query['limit'] ?? '50');
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
-      problem(response, 400, 'request.invalid');
+      problem(response, 400, 'paging.limit-invalid');
       return;
     }
     const all = sections.get(collectionId) ?? [];
@@ -293,6 +295,10 @@ export async function startMagnestStub(options: StubOptions = {}): Promise<Magne
       json(response, previous.status, previous.value);
       return;
     }
+    if (stub.updating) {
+      problem(response, 503, 'updates.update-in-progress');
+      return;
+    }
     if (bytes.length > stub.limits.maxFileSize) {
       problem(response, 422, 'storage.image-too-large');
       return;
@@ -311,7 +317,14 @@ export async function startMagnestStub(options: StubOptions = {}): Promise<Magne
     const same = items.find((item) => item.bytes.equals(bytes));
     let answer: { status: number; value: Schemas['ImageUploadResult'] };
     if (same && query['duplicates'] !== 'save') {
-      answer = { status: 200, value: { duplicateOf: { itemId: same.id, savedAt: new Date().toISOString() } } };
+      // As core (API 1.5.0): an image only in a hidden collection names that collection.
+      const hiddenIn = collections.find((c) => c.id === same.collectionId && c.hidden === true);
+      const duplicateOf: Schemas['DuplicateOf'] = {
+        itemId: same.id,
+        savedAt: new Date().toISOString(),
+        ...(hiddenIn ? { collectionId: hiddenIn.id } : {}),
+      };
+      answer = { status: 200, value: { duplicateOf } };
     } else {
       const item: StubItem = {
         id: uuid(),
@@ -402,6 +415,7 @@ export async function startMagnestStub(options: StubOptions = {}): Promise<Magne
     sectionsDelayMs: 0,
     sectionsFail: false,
     loseNextAnswer: false,
+    updating: false,
     uploads,
     items,
   };

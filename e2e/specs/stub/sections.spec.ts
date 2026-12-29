@@ -43,7 +43,7 @@ test.describe('EXT-IMG-2: choose a section (API 1.5.0)', () => {
     await expect(popup.getByRole('combobox')).toHaveCount(0);
     await page.keyboard.press('Enter');
 
-    await expect(popup.getByText(/^Saved to Mountains/)).toBeVisible();
+    await expect(popup.getByText('Saved to Mountains', { exact: true })).toBeVisible();
     expect(server.items[0]).toMatchObject({ collectionId: MOUNTAINS, sectionId: undefined });
   });
 
@@ -60,7 +60,7 @@ test.describe('EXT-IMG-2: choose a section (API 1.5.0)', () => {
     await select.selectOption({ label: 'Lakes' });
     await page.keyboard.press('Enter');
 
-    await expect(popup.getByText(/^Saved to Mountains/)).toBeVisible();
+    await expect(popup.getByText('Saved to Mountains › Lakes', { exact: true })).toBeVisible();
     expect(server.items[0]).toMatchObject({ collectionId: MOUNTAINS, sectionId: lakes?.id });
   });
 
@@ -77,7 +77,7 @@ test.describe('EXT-IMG-2: choose a section (API 1.5.0)', () => {
     await expect(sectionSelect(popup)).toHaveValue(all[176]?.id ?? '');
     await page.keyboard.press('Enter');
 
-    await expect(popup.getByText(/^Saved to Mountains/)).toBeVisible();
+    await expect(popup.getByText('Saved to Mountains › Section 177', { exact: true })).toBeVisible();
     expect(server.items[0]?.sectionId).toBe(all[176]?.id);
   });
 
@@ -115,7 +115,11 @@ test.describe('EXT-IMG-2: choose a section (API 1.5.0)', () => {
     );
     await page.keyboard.press('Enter');
 
-    await expect(popup.getByText(/^Saved to Mountains/)).toBeVisible();
+    await expect(
+      popup.getByText(
+        'Saved to Mountains. The section “Peaks” was deleted in the meantime, so the image is in no section.',
+      ),
+    ).toBeVisible();
     expect(server.items).toHaveLength(1);
     expect(server.items[0]).toMatchObject({ collectionId: MOUNTAINS, sectionId: undefined });
     expect(server.uploads).toHaveLength(2);
@@ -130,7 +134,7 @@ test.describe('EXT-IMG-2: choose a section (API 1.5.0)', () => {
     await expect.poll(() => server.sectionRequests.length).toBe(1);
     await page.keyboard.press('Enter');
 
-    await expect(popup.getByText(/^Saved to Mountains/)).toBeVisible({ timeout: 2000 });
+    await expect(popup.getByText('Saved to Mountains', { exact: true })).toBeVisible({ timeout: 2000 });
     expect(server.items[0]?.sectionId).toBeUndefined();
   });
 
@@ -168,7 +172,7 @@ test.describe('EXT-IMG-2: choose a section (API 1.5.0)', () => {
     await expect(popup.getByText(/^Not saved/)).toBeVisible();
     await popup.getByRole('button', { name: 'Try again' }).click();
 
-    await expect(popup.getByText(/^Saved to Mountains/)).toBeVisible();
+    await expect(popup.getByText('Saved to Mountains › Peaks', { exact: true })).toBeVisible();
     expect(server.items).toHaveLength(1);
     expect(server.items[0]?.sectionId).toBe(peaks?.id);
     expect(server.uploads).toHaveLength(2);

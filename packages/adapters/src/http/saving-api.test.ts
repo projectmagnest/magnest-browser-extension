@@ -243,6 +243,16 @@ describe('EXT-IMG-1, 5, 6: upload', () => {
     expect(await api.upload(origin, 't', request, bytes)).toEqual({ kind: 'duplicate', itemId: 'old-7' });
   });
 
+  it('CORE-HID-5: reads the hidden collection of a duplicate hidden from the library (API 1.5.0)', async () => {
+    server.use(coreApi(origin).uploadImage({ kind: 'duplicate', itemId: 'old-7', collectionId: 'c-9' }));
+
+    expect(await api.upload(origin, 't', request, bytes)).toEqual({
+      kind: 'duplicate',
+      itemId: 'old-7',
+      collectionId: 'c-9',
+    });
+  });
+
   it.each([
     [401, 'auth.token-invalid', 'token-invalid'],
     [409, 'storage.disk-full', 'disk-full'],
@@ -252,6 +262,7 @@ describe('EXT-IMG-1, 5, 6: upload', () => {
     [422, 'storage.image-heic', 'unsupported'],
     [422, 'storage.image-unreadable', 'unreadable'],
     [404, 'content.collection-not-found', 'collection-not-found'],
+    [503, 'updates.update-in-progress', 'updating'],
     [409, 'content.upload-in-progress', 'in-progress'],
     [503, 'unavailable', 'failed'],
   ] as const)('maps %s %s', async (status, code, problem) => {
