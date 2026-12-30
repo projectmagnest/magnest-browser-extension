@@ -15,7 +15,7 @@
 | Extension check | `pnpm check:extension`                                                     | See below                              |
 | Doc links       | `pnpm check:docs`                                                          | A broken relative link                 |
 
-E2E (`pnpm e2e`, `pnpm e2e:core`) runs separately; the `final-gate` skill says when it is required.
+E2E (`pnpm e2e`, `pnpm e2e:core`, `pnpm e2e:update`) runs separately; the `final-gate` skill says when it is required.
 
 ## Coverage
 

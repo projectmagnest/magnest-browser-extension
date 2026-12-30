@@ -17,6 +17,12 @@ export interface Website {
   readonly imageHost: string;
   /** While true, the image host hands out `protected.png` only to pages that show it (Referer), as hotlink guards do. */
   protect: boolean;
+  /**
+   * A page with one image made for this call only (`generated/<n>.png`, 1600 × 1200, grainy, its own colours), so that tests
+   * against a real server never meet a duplicate of an earlier image. Answers the page and the image addresses.
+   * `blocked`: the image is on the image host and refused to anyone but the page (a screenshot, EXT-IMG-5).
+   */
+  generated(options?: { readonly blocked?: boolean }): { readonly pageUrl: string; readonly imageUrl: string };
   /** Requests to the image host: path and whether cookies came along. */
   readonly imageRequests: { readonly path: string; readonly cookie: string | undefined }[];
   close(): Promise<void>;
@@ -32,6 +38,13 @@ export async function startWebsite(): Promise<Website> {
   const images = await listen((request, response) => {
     const path = new URL(request.url ?? '/', 'http://x').pathname;
     imageRequests.push({ path, cookie: request.headers.cookie });
+    const blocked = /^\/protected\/(\d+)\.png$/.exec(path);
+    if (blocked) {
+      if ((request.headers.referer ?? '').startsWith(site.origin))
+        send(response, 'image/png', generatedImage(Number(blocked[1])));
+      else send(response, 'text/plain', Buffer.from('Hotlinking not allowed'), 403);
+      return;
+    }
     if (path === '/forest.png') {
       send(response, 'image/png', IMAGES.forest);
       return;
@@ -61,6 +74,21 @@ export async function startWebsite(): Promise<Website> {
           send(response, 'text/html', Buffer.from(article('')));
           return;
         }
+      case '/generated': {
+        const query = new URL(request.url ?? '/', 'http://x').searchParams;
+        const n = Number(query.get('n') ?? '0');
+        const src = query.has('blocked')
+          ? `${images.origin}/protected/${String(n)}.png`
+          : `/generated/${String(n)}.png`;
+        send(
+          response,
+          'text/html',
+          Buffer.from(
+            `<!doctype html><title>Generated</title><body style="margin:0"><img id="generated" alt="Generated" src="${src}" width="400" height="300"></body>`,
+          ),
+        );
+        return;
+      }
       case '/lake.png': {
         send(response, 'image/png', IMAGES.lake);
         return;
@@ -76,12 +104,27 @@ export async function startWebsite(): Promise<Website> {
         return;
       }
       default: {
+        const generated = /^\/generated\/(\d+)\.png$/.exec(path);
+        if (generated) {
+          send(response, 'image/png', generatedImage(Number(generated[1])));
+          return;
+        }
         send(response, 'text/plain', Buffer.from('not found'), 404);
         return;
       }
     }
   });
+  let made = 0;
+  // Unique across runs too, also against a server that is kept running (MAGNEST_E2E_CORE_URL).
+  const run = Date.now();
   return {
+    generated: (options = {}) => {
+      made += 1;
+      const n = String(run * 1000 + made);
+      return options.blocked
+        ? { pageUrl: `${site.origin}/generated?n=${n}&blocked`, imageUrl: `${images.origin}/protected/${n}.png` }
+        : { pageUrl: `${site.origin}/generated?n=${n}`, imageUrl: `${site.origin}/generated/${n}.png` };
+    },
     articleUrl: `${site.origin}/article`,
     origin: site.origin,
     imageHost: images.origin,
@@ -96,6 +139,11 @@ export async function startWebsite(): Promise<Website> {
       await Promise.all([site.close(), images.close()]);
     },
   };
+}
+
+/** A different picture for every number: grainy like a photo, so that compressing makes it smaller. */
+function generatedImage(n: number): Buffer {
+  return png(1600, 1200, [(n * 37) % 200, (n * 91) % 200, (Math.floor(n / 7) * 53) % 200], n);
 }
 
 /** The article; without an image host (`''`), only its own images. */

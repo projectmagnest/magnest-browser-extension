@@ -1,5 +1,4 @@
-import type { Schemas } from '@magnest-ext/api-client';
-import { connectToCore, webSession } from '../../fixtures/core';
+import { connectToCore, itemOf, webSession } from '../../fixtures/core';
 import { expect, savePopup, saveFromMenu, setAllSites, test } from '../../fixtures/extension';
 import { IMAGES, startWebsite, type Website } from '../../stub/website';
 
@@ -15,14 +14,6 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await site.close();
 });
-
-async function itemOf(url: string): Promise<Schemas['ItemDetail']> {
-  const { api } = await webSession();
-  const id = new URL(url).pathname.split('/').at(-1) ?? '';
-  const answer = await api.get(`/api/v1/items/${id}`);
-  expect(answer.status()).toBe(200);
-  return (await answer.json()) as Schemas['ItemDetail'];
-}
 
 test('EXT-IMG-1, 2, 4, 6: saves an image into a new collection on the real server; "Open" shows it', async ({
   context,

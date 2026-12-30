@@ -1,6 +1,12 @@
 import type { Connection, ConnectionStore, Crypto, ResolveServer } from '../../connecting';
 import { uuidFromBytes } from '../../shared';
-import type { CollectionsApi, ImageLimitsReader, ImageUploader } from '../ports/server-api';
+import type {
+  CollectionsApi,
+  ImageLimitsReader,
+  ImageUploader,
+  SaveOptionsReader,
+  SectionsApi,
+} from '../ports/server-api';
 import type { PendingSaveStore, SavePreferencesStore } from '../ports/stores';
 import type { ImageTools } from '../ports/image-tools';
 
@@ -10,6 +16,8 @@ export interface SavingDeps {
   readonly resolver: ResolveServer;
   readonly collections: CollectionsApi;
   readonly limits: ImageLimitsReader;
+  readonly saveOptions: SaveOptionsReader;
+  readonly sections: SectionsApi;
   readonly uploader: ImageUploader;
   readonly pending: PendingSaveStore;
   readonly preferences: SavePreferencesStore;

@@ -1,15 +1,27 @@
-import type { ImageSummary, SaveChoice, SaveMode, SaveView, CollectionNameProblem } from '@magnest-ext/core';
+import type {
+  CollectionNameProblem,
+  ImageSummary,
+  SaveChoice,
+  SaveMode,
+  SaveView,
+  SectionChoice as Section,
+  SectionsAnswer,
+} from '@magnest-ext/core';
 import { Button, Card, Notice, SegmentedSwitch } from '@magnest-ext/ui';
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CollectionPicker } from './CollectionPicker';
-import { keyOf, type PickerValue } from './picker';
+import { keyOf, pickerKey, type PickerValue } from './picker';
 import { formatBytes } from './format';
 import styles from './SavePopup.module.css';
+import { SectionChoice } from './SectionChoice';
 import { limitText } from './texts';
 
 export interface PopupActions {
-  readonly onSave: (choice: SaveChoice, mode: SaveMode) => void;
+  /** `section` only with the collection it belongs to (EXT-IMG-2). */
+  readonly onSave: (choice: SaveChoice, mode: SaveMode, section?: Section) => void;
+  /** EXT-IMG-2: the sections of a collection, asked after the popup opened (API 1.5.0). */
+  readonly loadSections: (collectionId: string) => Promise<SectionsAnswer>;
   readonly onCancel: () => void;
   readonly onGetOriginal: () => void;
   readonly onSignIn: () => void;
@@ -18,7 +30,8 @@ export interface PopupActions {
 /**
  * The popup on the page after "Save to Magnest" (EXT-IMG-1 to 5, 7). Enter saves and Escape cancels wherever the
  * focus is; on a button, Enter presses that button (EXT-IMG-3).
- * Mockups: save-popup.html, save-popup-search.html, save-popup-screenshot.html, save-popup-rejected.html.
+ * Mockups: save-popup.html, save-popup-search.html, save-popup-screenshot.html, save-popup-rejected.html,
+ * save-popup-hidden.html, save-popup-section.html, save-popup-always-compressed.html.
  */
 export function SavePopup({
   view,
@@ -112,6 +125,16 @@ function ReadyPopup({
   const [query, setQuery] = useState('');
   const [newName, setNewName] = useState<string | undefined>();
   const [mode, setMode] = useState<SaveMode>(view.mode);
+  const [section, setSection] = useState<Section | undefined>();
+
+  const entry = choice?.kind === 'entry' ? view.collections.entries.find((e) => keyOf(e) === choice.key) : undefined;
+  const collection = entry?.kind === 'collection' && view.features?.sections ? entry : undefined;
+
+  const choose = (next: PickerValue | undefined) => {
+    // "No section" again with every change of the collection (EXT-IMG-2).
+    if (pickerKey(next) !== pickerKey(choice)) setSection(undefined);
+    setChoice(next);
+  };
 
   const save = () => {
     if (!choice) return;
@@ -119,8 +142,10 @@ function ReadyPopup({
       actions.onSave({ kind: 'new', name: newName ?? '' }, mode);
       return;
     }
-    const entry = view.collections.entries.find((e) => keyOf(e) === choice.key);
-    if (entry) actions.onSave(entry, mode);
+    if (!entry) return;
+    // Only a section of the collection chosen now; the background checks it again.
+    const inCollection = collection && section?.collectionId === collection.id ? section : undefined;
+    actions.onSave(entry, mode, inCollection);
   };
 
   return (
@@ -151,28 +176,23 @@ function ReadyPopup({
         <CollectionPicker
           collections={view.collections}
           value={choice}
-          onChange={setChoice}
+          onChange={choose}
           query={query}
           onQuery={setQuery}
           newName={newName}
           onNewName={setNewName}
           nameProblem={choice?.kind === 'new' ? nameProblem : undefined}
         />
-        {view.modeSwitch && (
-          <div className={styles['mode']}>
-            <SegmentedSwitch
-              label={t('saving.mode.label')}
-              name="mode"
-              options={[
-                { value: 'original', label: t('saving.mode.original') },
-                { value: 'compressed', label: t('saving.mode.compressed') },
-              ]}
-              value={mode}
-              onChange={setMode}
-            />
-            <p className={styles['hint']}>{t(`saving.mode.${mode}Hint`)}</p>
-          </div>
+        {collection && (
+          <SectionChoice
+            key={collection.id}
+            collection={collection}
+            value={section}
+            onChange={setSection}
+            load={actions.loadSections}
+          />
         )}
+        <ModeChoice view={view} mode={mode} onMode={setMode} />
         <div className={styles['buttons']}>
           <Button variant="quiet" size="small" onClick={actions.onCancel}>
             {t('saving.cancel')}
@@ -182,6 +202,56 @@ function ReadyPopup({
           </Button>
         </div>
       </Card>
+    </div>
+  );
+}
+
+/**
+ * EXT-IMG-4: the switch with what each choice does, the size and quality the server will use (API 1.2.0), or no
+ * switch while the admin turned originals off (mockup save-popup-always-compressed.html).
+ */
+function ModeChoice({
+  view,
+  mode,
+  onMode,
+}: {
+  view: Extract<SaveView, { kind: 'ready' }>;
+  mode: SaveMode;
+  onMode: (mode: SaveMode) => void;
+}) {
+  const { t } = useTranslation();
+  const { compression } = view;
+  const missing = view.optionsMissing && <p className={styles['hint']}>{t('saving.mode.optionsMissing')}</p>;
+  if (!view.modeSwitch) {
+    // Without the switch only while originals are off, which the save options say together with the size and
+    // quality (a save stored by an older version of the extension: a screenshot, without a text).
+    if (view.originalsAllowed !== false || !compression) return null;
+    return (
+      <p className={styles['hint']}>
+        {t('saving.mode.alwaysCompressed', { side: compression.maxSide, quality: compression.quality })}
+      </p>
+    );
+  }
+  const hint =
+    mode === 'original'
+      ? t('saving.mode.originalHint')
+      : compression
+        ? t('saving.mode.compressedUpTo', { side: compression.maxSide, quality: compression.quality })
+        : t('saving.mode.compressedHint');
+  return (
+    <div className={styles['mode']}>
+      <SegmentedSwitch
+        label={t('saving.mode.label')}
+        name="mode"
+        options={[
+          { value: 'original', label: t('saving.mode.original') },
+          { value: 'compressed', label: t('saving.mode.compressed') },
+        ]}
+        value={mode}
+        onChange={onMode}
+      />
+      <p className={styles['hint']}>{hint}</p>
+      {missing}
     </div>
   );
 }

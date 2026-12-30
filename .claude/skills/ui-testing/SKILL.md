@@ -40,6 +40,7 @@ Run:
 pnpm e2e                                   # build:e2e + stub suite
 pnpm e2e:core                              # build:e2e + magnest-core image (Docker), cleaned up afterwards
 MAGNEST_E2E_CORE_URL=http://localhost:8080 pnpm e2e:core   # against a running core
+pnpm e2e:update [ref]                      # older build (default master) → this one, same profile (update-test.md)
 pnpm --filter @magnest-ext/e2e exec playwright test --project stub -g "EXT-CONN-1"   # after build:e2e
 ```
 

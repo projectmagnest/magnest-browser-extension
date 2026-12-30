@@ -124,18 +124,73 @@ describe('EXT-IMG-2: save to a new collection', () => {
   });
 });
 
-describe('EXT-IMG-5: a screenshot', () => {
-  it('is sent as it is, marked as a screenshot', async () => {
+describe('EXT-IMG-4, 5: a screenshot follows the switch', () => {
+  it.each(['original', 'compressed'] as const)('is sent %s, marked as a screenshot', async (mode) => {
     const { world, id, save } = await setUp({ screenshot: true });
+
+    await save.run({ id, choice: { kind: 'unsorted' }, mode });
+
+    expect(world.uploader.uploads[0]?.request).toMatchObject({ mode, screenshot: true, fileName: 'screenshot.png' });
+    expect(world.preferences.byServer.get(SERVER_KEY)).toEqual({ mode });
+  });
+
+  it('is sent as it is when its save was stored by the previous version of the extension (no switch)', async () => {
+    const { world, id, save } = await setUp({ screenshot: true });
+    const stored = await world.pending.get(id);
+    if (stored?.save.view.kind !== 'ready') throw new Error('not ready');
+    // What the previous version stored: no features, no save options, a screenshot without the switch.
+    const previous = Object.fromEntries(
+      Object.entries(stored.save.view).filter(([field]) => !['features', 'originalsAllowed'].includes(field)),
+    ) as typeof stored.save.view;
+    await world.pending.update({ ...stored.save, view: { ...previous, mode: 'original', modeSwitch: false } });
 
     await save.run({ id, choice: { kind: 'unsorted' }, mode: 'compressed' });
 
-    expect(world.uploader.uploads[0]?.request).toMatchObject({
-      mode: 'original',
-      screenshot: true,
-      fileName: 'screenshot.png',
-    });
+    expect(world.uploader.uploads[0]?.request).toMatchObject({ mode: 'original', screenshot: true });
     expect(world.preferences.byServer.get(SERVER_KEY)).toEqual({});
+  });
+});
+
+describe('EXT-IMG-4: originals turned off by the admin (CORE-IMG-16)', () => {
+  it("saves compressed without changing the extension's own last choice", async () => {
+    const world = fakeSavingWorld({ apiVersion: '1.5.0' });
+    world.server.originalsAllowed = false;
+    world.preferences.byServer.set(SERVER_KEY, { mode: 'original' });
+    const prepared = await new PrepareSave(world.deps).run({
+      pageUrl: PAGE_URL,
+      imageUrl: 'https://img.example/lake.jpg',
+      screenshot: testImage('png', 760, 1026),
+    });
+    const id = prepared.kind === 'view' ? (prepared.id ?? '') : '';
+
+    await new SaveImage(world.deps).run({ id, choice: { kind: 'unsorted' }, mode: 'original' });
+
+    expect(world.uploader.uploads[0]?.request).toMatchObject({ mode: 'compressed', screenshot: true });
+    expect(world.preferences.byServer.get(SERVER_KEY)).toEqual({ mode: 'original' });
+  });
+});
+
+describe('EXT-IMG-6: the message says how the server stored the image', () => {
+  it('says the server compressed an image sent as the original', async () => {
+    const { world, id, save } = await setUp();
+    world.uploader.answers = [{ kind: 'saved', itemId: 'i-1', storedAs: 'compressed' }];
+
+    expect(await save.run({ id, choice: { kind: 'unsorted' }, mode: 'original' })).toMatchObject({
+      kind: 'saved',
+      compressedByServer: true,
+    });
+  });
+
+  it.each([
+    ['original', 'original'],
+    ['compressed', 'compressed'],
+    // An animated image or one that would grow stays the original (CORE-IMG-3): nothing to say.
+    ['compressed', 'original'],
+  ] as const)('says nothing more when sent %s and stored %s', async (mode, storedAs) => {
+    const { world, id, save } = await setUp();
+    world.uploader.answers = [{ kind: 'saved', itemId: 'i-1', storedAs }];
+
+    expect(await save.run({ id, choice: { kind: 'unsorted' }, mode })).not.toHaveProperty('compressedByServer');
   });
 });
 
@@ -211,3 +266,185 @@ describe('EXT-IMG-7: the reason when the server does not save it', () => {
 function never(): never {
   throw new Error('no connection');
 }
+
+describe('EXT-IMG-2, CORE-SEC-9: save into a section', () => {
+  async function inSections() {
+    const world = fakeSavingWorld({ apiVersion: '1.5.0' });
+    world.server.names = [
+      { id: 'c-1', name: 'Autumn palette' },
+      { id: 'c-2', name: 'Mountains' },
+    ];
+    const prepared = await new PrepareSave(world.deps).run({
+      pageUrl: PAGE_URL,
+      imageUrl: 'https://img.example/lake.jpg',
+      file: testImage('jpeg', 100, 100),
+    });
+    const id = prepared.kind === 'view' ? (prepared.id ?? '') : '';
+    return { world, id, save: new SaveImage(world.deps) };
+  }
+  const mountains = { kind: 'collection', id: 'c-2', name: 'Mountains' } as const;
+  const peaks = { id: 's-1', name: 'Peaks', collectionId: 'c-2' };
+
+  it('sends the section with its collection, and the message names both', async () => {
+    const { world, id, save } = await inSections();
+
+    expect(await save.run({ id, choice: mountains, mode: 'compressed', section: peaks })).toMatchObject({
+      kind: 'saved',
+      target: mountains,
+      section: 'Peaks',
+    });
+    expect(world.uploader.uploads[0]?.request).toMatchObject({ collectionId: 'c-2', sectionId: 's-1' });
+  });
+
+  it('never sends a section of another collection', async () => {
+    const { world, id, save } = await inSections();
+
+    const outcome = await save.run({
+      id,
+      choice: { kind: 'collection', id: 'c-1', name: 'Autumn palette' },
+      mode: 'compressed',
+      section: peaks,
+    });
+
+    expect(world.uploader.uploads[0]?.request).not.toHaveProperty('sectionId');
+    expect(outcome).not.toHaveProperty('section');
+  });
+
+  it('never sends a section into Unsorted, nor on a server older than API 1.5.0', async () => {
+    const unsorted = await inSections();
+    await unsorted.save.run({ id: unsorted.id, choice: { kind: 'unsorted' }, mode: 'compressed', section: peaks });
+    expect(unsorted.world.uploader.uploads[0]?.request).not.toHaveProperty('sectionId');
+
+    const old = await setUp();
+    await old.save.run({ id: old.id, choice: mountains, mode: 'compressed', section: peaks });
+    expect(old.world.uploader.uploads[0]?.request).not.toHaveProperty('sectionId');
+  });
+
+  it('a section deleted meanwhile: saved into the collection with the same key, and the message says so', async () => {
+    const { world, id, save } = await inSections();
+    world.uploader.answers = [{ kind: 'problem', problem: 'section-not-found' }];
+
+    const outcome = await save.run({ id, choice: mountains, mode: 'compressed', section: peaks });
+
+    expect(outcome).toMatchObject({ kind: 'saved', target: mountains, sectionGone: 'Peaks' });
+    expect(outcome).not.toHaveProperty('section');
+    const [first, second] = world.uploader.uploads;
+    expect(first?.request.sectionId).toBe('s-1');
+    expect(second?.request).not.toHaveProperty('sectionId');
+    expect(second?.request.collectionId).toBe('c-2');
+    expect(second?.request.idempotencyKey).toBe(first?.request.idempotencyKey);
+  });
+
+  it('after a lost answer, "Try again" sends the same request with the same key (never saved twice)', async () => {
+    const { world, id, save } = await inSections();
+    world.uploader.answers = [{ kind: 'problem', problem: 'no-answer' }];
+
+    expect(await save.run({ id, choice: mountains, mode: 'compressed', section: peaks })).toMatchObject({
+      kind: 'not-saved',
+      reason: 'no-answer',
+      canRetry: true,
+    });
+    expect(await save.resend(id, 'hold')).toMatchObject({ kind: 'saved', section: 'Peaks' });
+
+    const [first, second] = world.uploader.uploads;
+    expect(second?.request).toEqual(first?.request);
+  });
+
+  it('the section gone, then the answer lost: "Try again" does not send the section again', async () => {
+    const { world, id, save } = await inSections();
+    world.uploader.answers = [
+      { kind: 'problem', problem: 'section-not-found' },
+      { kind: 'problem', problem: 'no-answer' },
+    ];
+
+    await save.run({ id, choice: mountains, mode: 'compressed', section: peaks });
+    expect(await save.resend(id, 'hold')).toMatchObject({ kind: 'saved', sectionGone: 'Peaks' });
+
+    const keys = world.uploader.uploads.map((upload) => upload.request.idempotencyKey);
+    expect(new Set(keys).size).toBe(1);
+    expect(world.uploader.uploads[2]?.request).not.toHaveProperty('sectionId');
+  });
+
+  it('"Save anyway" after a duplicate keeps the section and the key', async () => {
+    const { world, id, save } = await inSections();
+    world.uploader.answers = [{ kind: 'duplicate', itemId: 'old-1' }];
+
+    await save.run({ id, choice: mountains, mode: 'compressed', section: peaks });
+    expect(await save.resend(id, 'save')).toMatchObject({ kind: 'saved', section: 'Peaks' });
+
+    const [first, second] = world.uploader.uploads;
+    expect(second?.request).toMatchObject({ sectionId: 's-1', duplicates: 'save' });
+    expect(second?.request.idempotencyKey).toBe(first?.request.idempotencyKey);
+  });
+});
+
+describe('EXT-IMG-6, CORE-HID-5: what the message is told', () => {
+  async function inHidden() {
+    const world = fakeSavingWorld({ apiVersion: '1.5.0' });
+    world.server.names = [
+      { id: 'c-9', name: 'Memes', hidden: true },
+      { id: 'c-2', name: 'Mountains' },
+    ];
+    const prepared = await new PrepareSave(world.deps).run({
+      pageUrl: PAGE_URL,
+      imageUrl: 'https://img.example/lake.jpg',
+      file: testImage('jpeg', 100, 100),
+    });
+    const id = prepared.kind === 'view' ? (prepared.id ?? '') : '';
+    return { world, id, save: new SaveImage(world.deps) };
+  }
+  const memes = { kind: 'collection', id: 'c-9', name: 'Memes', hidden: true } as const;
+
+  it('saved only into a hidden collection: the collection\'s address for "Open Memes"', async () => {
+    const { id, save } = await inHidden();
+
+    expect(await save.run({ id, choice: memes, mode: 'compressed' })).toMatchObject({
+      kind: 'saved',
+      target: memes,
+      collectionUrl: `${SAVING_ORIGIN}/collections/c-9`,
+    });
+  });
+
+  it('a collection that is shown gets no collection address', async () => {
+    const { id, save } = await inHidden();
+
+    const outcome = await save.run({
+      id,
+      choice: { kind: 'collection', id: 'c-2', name: 'Mountains' },
+      mode: 'compressed',
+    });
+    expect(outcome).not.toHaveProperty('collectionUrl');
+  });
+
+  it('a duplicate hidden from the library opens inside its hidden collection', async () => {
+    const { world, id, save } = await inHidden();
+    world.uploader.answers = [{ kind: 'duplicate', itemId: 'old-1', collectionId: 'c-9' }];
+
+    expect(await save.run({ id, choice: { kind: 'unsorted' }, mode: 'compressed' })).toEqual({
+      kind: 'duplicate',
+      itemUrl: `${SAVING_ORIGIN}/items/old-1?in=collection&collectionId=c-9`,
+      hidden: true,
+    });
+  });
+
+  it('a normal duplicate opens the item', async () => {
+    const { world, id, save } = await inHidden();
+    world.uploader.answers = [{ kind: 'duplicate', itemId: 'old-1' }];
+
+    expect(await save.run({ id, choice: memes, mode: 'compressed' })).toEqual({
+      kind: 'duplicate',
+      itemUrl: `${SAVING_ORIGIN}/items/old-1`,
+    });
+  });
+
+  it('Q9: the server being updated can be tried again', async () => {
+    const { world, id, save } = await inHidden();
+    world.uploader.answers = [{ kind: 'problem', problem: 'updating' }];
+
+    expect(await save.run({ id, choice: memes, mode: 'compressed' })).toEqual({
+      kind: 'not-saved',
+      reason: 'updating',
+      canRetry: true,
+    });
+  });
+});

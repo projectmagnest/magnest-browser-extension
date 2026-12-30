@@ -1,6 +1,8 @@
 # Endpoints owned by the content context: saving images (CORE-IMG-*), the library (CORE-LIB-*), collections
 # (CORE-COL-*), the item view (CORE-ITEM-*) and the trash (CORE-TRASH-*). Every operation needs a signed-in user and works on that user's own
 # content only: someone else's item or collection is answered exactly like one that does not exist (404).
+# Apps and extensions call an operation with their token only if its description names a token permission
+# ("Apps: token permission ..."); every other operation answers them 403 auth.scope-missing.
 openapi: 3.0.3
 info:
   title: Magnest API - content
@@ -20,13 +22,14 @@ paths:
         the trash) is not saved and not kept: the answer is 200 with `duplicateOf`. Send the same file again with
         `duplicates=save` to save it anyway (CORE-IMG-7). Only the user's own library is compared.
 
-        Otherwise the image is saved (201 with `item`): as it is, or compressed to WebP (`mode=compressed`, longest
-        side at most 2560 px, metadata kept; animated images and images that would get larger stay as they are,
-        CORE-IMG-3). It goes into the collection `collectionId`, or into none (Unsorted).
+        Otherwise the image is saved (201 with `item`): as it is, or compressed to WebP (`mode=compressed`) with the
+        user's longest side and quality (CORE-IMG-14), metadata kept; animated images and images that would get
+        larger stay as they are (CORE-IMG-3). While an admin has turned originals off, `mode=original` is saved as
+        compressed too, never refused (CORE-IMG-16); `storedAs` in the answer says what happened. It goes into the collection `collectionId`, or into none (Unsorted).
 
         Error codes: `storage.image-unsupported`, `storage.image-heic` (save it as JPEG first),
         `storage.image-too-large`, `storage.image-too-many-pixels`, `storage.image-unreadable` (422),
-        `storage.disk-full` (409, CORE-IMG-12), `content.collection-not-found` (404), `content.file-name-invalid`
+        `storage.disk-full` (409, CORE-IMG-12), `content.collection-not-found`, `content.section-not-found` (404), `content.file-name-invalid`
         (400: longer than 255 characters), `content.source-url-invalid` (400), `content.idempotency-key-invalid`
         (400), `content.upload-in-progress` (409, with `Retry-After`: the same `Idempotency-Key` is still being
         saved by another request).
@@ -36,17 +39,28 @@ paths:
         header `Idempotent-Replayed: true`), also when the item has been moved to the trash or deleted since
         (EXT-QUEUE-3). A `duplicateOf` answer and errors are not kept under the key, so "Save anyway" sends the same
         key again with `duplicates=save`.
+
+        Apps: token permission `images:write` (CORE-AUTH-7).
       parameters:
         - name: mode
           in: query
           required: true
-          description: Save the file as it is, or compressed (CORE-IMG-3).
+          description: Save the file as it is, or compressed (CORE-IMG-3); see above for originals turned off.
           schema:
             $ref: '#/components/schemas/SaveMode'
         - name: collectionId
           in: query
           required: false
           description: The user's collection to put the image into; left out for Unsorted.
+          schema:
+            type: string
+            format: uuid
+        - name: sectionId
+          in: query
+          required: false
+          description: |
+            A section of `collectionId` to put the image into (CORE-SEC-9); left out for no section. A section that
+            is not one of that collection: `content.section-not-found` (404). Since API 1.5.0.
           schema:
             type: string
             format: uuid
@@ -76,10 +90,20 @@ paths:
           in: query
           required: false
           description: |
-            True for a screenshot taken by the extension; its details say "Screenshot" (CORE-ITEM-5, EXT-IMG-5).
-            It changes nothing about how the image is saved. Since API 1.1.0.
+            True for a screenshot: taken by the extension (EXT-IMG-5) or shared from a phone (MOB-IMG-4); its
+            details say "Screenshot" (CORE-ITEM-5). It changes nothing about how the image is saved. Since API 1.1.0.
           schema:
             type: boolean
+        - name: screenshotApp
+          in: query
+          required: false
+          description: |
+            With `screenshot=true`: the name of the app that was on screen, such as `Instagram`; the details then
+            say "Screenshot from Instagram" (MOB-IMG-4). Trimmed, control characters removed, at most 100
+            characters, else `content.screenshot-app-invalid` (400); empty counts as left out. Ignored without
+            `screenshot=true`. Since API 1.4.0.
+          schema:
+            type: string
         - name: Idempotency-Key
           in: header
           required: false
@@ -118,6 +142,8 @@ paths:
       description: |
         The limits the admin set in the settings file (CORE-IMG-4), so that the save popup can name files that are
         too large before anything is uploaded (CORE-IMG-5). The server checks them again for every upload.
+
+        Apps: token permission `images:write` (CORE-AUTH-7).
       responses:
         '200':
           description: The limits as they are now.
@@ -137,6 +163,8 @@ paths:
         web app asks every minute and warns on every page: `low` is less than 10 GB or 10 % free (whichever is
         smaller), `full` less than 1 GB, and then uploads are refused with `storage.disk-full`. Only admins get the
         numbers. Measured on every request.
+
+        Apps: token permission `images:write` (CORE-AUTH-7).
       responses:
         '200':
           description: The state of the disk with the least room.
@@ -153,9 +181,12 @@ paths:
       summary: All images of the user, newest first
       description: |
         Every image in the user's library that is not in the trash, whether or not it is in a collection
-        (CORE-LIB-1). Sorted by the date it was saved, newest first, then by `id`. Loaded in parts, see
+        (CORE-LIB-1), except hidden images: those whose every collection outside the trash is hidden (CORE-HID-4,
+        since API 1.5.0). Sorted by the date it was saved, newest first, then by `id`. Loaded in parts, see
         [paged lists](https://github.com/projectmagnest/magnest-core/blob/master/api-spec/docs/api-conventions.md#paged-lists).
         Error codes: `paging.limit-invalid`, `paging.cursor-invalid` (400).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
         - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
@@ -177,6 +208,8 @@ paths:
         Every image of the user that is in no collection (collections in the trash do not count), CORE-COL-8.
         Sorted like the library: date saved, newest first, then `id`. Loaded in parts.
         Error codes: `paging.limit-invalid`, `paging.cursor-invalid` (400).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
         - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
@@ -194,7 +227,10 @@ paths:
       operationId: countLibrary
       tags: [library]
       summary: How many images the library and Unsorted hold
-      description: For the page titles of the library and Unsorted, and the Unsorted entry of the collections list.
+      description: |
+        For the page titles of the library and Unsorted, and the Unsorted entry of the collections list.
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       responses:
         '200':
           description: The counts.
@@ -214,6 +250,8 @@ paths:
         popup of the browser extension, which searches it itself (EXT-IMG-2). Same order as `listCollections`: the
         newest addition first, an empty collection by the date it was created, then by `id`. Unsorted is not in
         it. Since API 1.1.0.
+
+        Apps: token permission `collections:read` (CORE-AUTH-7), or `library:read` since API 1.4.0 (CORE-AUTH-13).
       responses:
         '200':
           description: The names.
@@ -235,6 +273,8 @@ paths:
         an empty collection counts by the date it was created. Then by `id`. Unsorted is not in this list (see
         `countLibrary` and `listUnsorted`). Each entry has its number of images and up to six of its newest
         images. Loaded in parts. Error codes: `paging.limit-invalid`, `paging.cursor-invalid` (400).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
         - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
@@ -258,6 +298,8 @@ paths:
         Error codes: `content.collection-name-invalid` (422: empty or too long),
         `content.collection-name-reserved` (422), `content.collection-name-taken` (409),
         `content.collection-description-invalid` (422: longer than 2000 characters).
+
+        Apps: token permission `images:write` (CORE-AUTH-7), or `library:write` since API 1.4.0 (CORE-AUTH-13).
       requestBody:
         required: true
         content:
@@ -278,7 +320,10 @@ paths:
       operationId: getCollection
       tags: [collections]
       summary: One collection
-      description: 'For the page of a collection (CORE-COL-4). Error code: `content.collection-not-found` (404).'
+      description: |
+        For the page of a collection (CORE-COL-4). Error code: `content.collection-not-found` (404).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/CollectionIdPath'
       responses:
@@ -297,6 +342,8 @@ paths:
       description: |
         CORE-COL-5. The rules for names apply; changing only upper and lower case is possible. Error codes: those
         of `createCollection` and `content.collection-not-found` (404).
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/CollectionIdPath'
       requestBody:
@@ -320,9 +367,20 @@ paths:
       summary: Move a collection to the trash
       description: |
         CORE-COL-7. The images stay in the library and in their other collections. The collection disappears at
-        once and is removed for good after 30 days. Error code: `content.collection-not-found` (404).
+        once and is removed for good after 30 days. With `withImages=true` the images that are in no other collection
+        outside the trash go to the trash with it (CORE-HID-6, since API 1.5.0); `restoreCollection` with
+        `withImages=true` brings them back. Error code: `content.collection-not-found` (404).
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/CollectionIdPath'
+        - name: withImages
+          in: query
+          required: false
+          description: Also move the images that are in no other collection to the trash. Since API 1.5.0.
+          schema:
+            type: boolean
+            default: false
       responses:
         '204':
           description: In the trash.
@@ -336,9 +394,20 @@ paths:
       description: |
         "Undo" after moving a collection to the trash (CORE-TRASH-1, CORE-COL-7): it is back with its images. If the
         user has meanwhile given its name to another collection, it gets the first free number, such as
-        "Autumn palette 2". Error code: `content.collection-not-found` (404: not the user's or not in the trash).
+        "Autumn palette 2". A hidden collection comes back hidden (CORE-HID-6). With `withImages=true` the images that
+        went to the trash together with it (`trashCollection` with `withImages=true`) come back too; others in the
+        trash stay there. Error code: `content.collection-not-found` (404: not the user's or not in the trash).
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/CollectionIdPath'
+        - name: withImages
+          in: query
+          required: false
+          description: Also restore the images that went to the trash with the collection. Since API 1.5.0.
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: The collection as it is now, possibly with a numbered name.
@@ -348,17 +417,93 @@ paths:
                 $ref: '#/components/schemas/Collection'
         default:
           $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/collections/{collectionId}/hidden:
+    put:
+      operationId: hideCollection
+      tags: [hidden-collections]
+      summary: Hide a collection from the library
+      description: |
+        CORE-HID-1. Its images that are in no collection that is shown leave the library and its count; they stay in
+        the collection, in the user's storage and in the duplicate check. Answers how many images left the library,
+        for the message with "Undo" (`showCollection`). Hiding a hidden collection changes nothing and answers 0.
+        Error code: `content.collection-not-found` (404). Since API 1.5.0.
+
+        Apps: token permission `library:write` (MOB-LIB-15).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+      responses:
+        '200':
+          description: Hidden.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryChange'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    delete:
+      operationId: showCollection
+      tags: [hidden-collections]
+      summary: Show a hidden collection in the library again
+      description: |
+        CORE-HID-2. Its images are back in the library at once, in their place by the date they were saved. Answers
+        how many came back. Showing a collection that is shown changes nothing and answers 0. Error code:
+        `content.collection-not-found` (404). Since API 1.5.0.
+
+        Apps: token permission `library:write` (MOB-LIB-15).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+      responses:
+        '200':
+          description: Shown.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryChange'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/collections/{collectionId}/trash-check:
+    get:
+      operationId: checkCollectionTrash
+      tags: [hidden-collections]
+      summary: What moving a collection to the trash would do with its images
+      description: |
+        For the question before moving a hidden collection to the trash (CORE-HID-6): how many of its images are in
+        no other collection outside the trash, and so would go to Unsorted and appear in the library, or go to the
+        trash with `withImages=true`. Images in the trash are not counted. Error code:
+        `content.collection-not-found` (404). Since API 1.5.0.
+
+        Apps: token permission `library:read` (MOB-LIB-15).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionTrashCheck'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
   /api/v1/collections/{collectionId}/items:
     get:
       operationId: listCollectionItems
       tags: [collections]
       summary: Images of a collection, newest addition first
       description: |
-        CORE-COL-4: sorted by the date the image was added to the collection, newest first, then by `id`. Loaded in
-        parts. Error codes: `content.collection-not-found` (404), `paging.limit-invalid`, `paging.cursor-invalid`
-        (400).
+        CORE-COL-4: sorted by the date the image was added to the collection, newest first, then by `id`. Every
+        image of the collection, also those in a section; with `outsideSections=true` only those in no section
+        (CORE-SEC-2, since API 1.5.0). Loaded in parts. Error codes: `content.collection-not-found` (404),
+        `paging.limit-invalid`, `paging.cursor-invalid` (400).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/CollectionIdPath'
+        - name: outsideSections
+          in: query
+          required: false
+          description: Only the images in no section ("Not in a section", CORE-SEC-2). Since API 1.5.0.
+          schema:
+            type: boolean
         - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
         - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
       responses:
@@ -380,6 +525,8 @@ paths:
         removing it (CORE-COL-6); it cannot be in the future. At most 500 images at once. Error codes:
         `content.collection-not-found`, `content.item-not-found` (404: an image that is not the user's or is in the
         trash), `content.too-many-items` (422).
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/CollectionIdPath'
       requestBody:
@@ -403,6 +550,8 @@ paths:
         collection appears in Unsorted. Answers when each image had been added, so that "Undo" can put it back
         with `addToCollection`. Images that are not in the collection are ignored. At most 500 at once.
         Error codes: `content.collection-not-found` (404), `content.too-many-items` (422).
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/CollectionIdPath'
       requestBody:
@@ -420,6 +569,212 @@ paths:
                 $ref: '#/components/schemas/CollectionRemovals'
         default:
           $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/collections/{collectionId}/sections:
+    get:
+      operationId: listSections
+      tags: [sections]
+      summary: The sections of a collection, as cards
+      description: |
+        CORE-SEC-1. Each section with its name, its number of images and its newest image (images in the trash do
+        not count). Sorted by the newest of its creation and of the times its images were added to the collection,
+        newest first, then by `id`. Moving images between sections never reorders the collections list. Loaded in
+        parts. Error codes: `content.collection-not-found` (404), `paging.limit-invalid`, `paging.cursor-invalid`
+        (400). Since API 1.5.0.
+
+        Apps: token permission `library:read` (CORE-AUTH-13), or `collections:read` (CORE-AUTH-7, the "Section"
+        choice of the save popup, CORE-SEC-9).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+        - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
+        - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
+      responses:
+        '200':
+          description: One part of the list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SectionPage'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    post:
+      operationId: createSection
+      tags: [sections]
+      summary: Add a section to a collection
+      description: |
+        CORE-SEC-4: a new, empty section. The name is required, at most 100 characters, spaces around it are
+        removed, and the collection cannot have two sections with the same name, ignoring upper and lower case.
+        Error codes: `content.section-name-invalid` (422), `content.section-name-taken` (409),
+        `content.collection-not-found` (404). Since API 1.5.0.
+
+        Apps: token permission `library:write` (CORE-AUTH-13).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SectionDetails'
+      responses:
+        '201':
+          description: The new section.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Section'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/collections/{collectionId}/sections/{sectionId}:
+    get:
+      operationId: getSection
+      tags: [sections]
+      summary: One section, for its page
+      description: |
+        CORE-SEC-3. Error codes: `content.collection-not-found`, `content.section-not-found` (404: not a section of
+        this collection). Since API 1.5.0.
+
+        Apps: token permission `library:read` (CORE-AUTH-13).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+        - $ref: '#/components/parameters/SectionIdPath'
+      responses:
+        '200':
+          description: The section.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Section'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    put:
+      operationId: renameSection
+      tags: [sections]
+      summary: Rename a section
+      description: |
+        CORE-SEC-7. The rules of `createSection` apply; changing only upper and lower case is possible. Error codes:
+        those of `createSection` and `content.section-not-found` (404). Since API 1.5.0.
+
+        Apps: token permission `library:write` (CORE-AUTH-13).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+        - $ref: '#/components/parameters/SectionIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SectionDetails'
+      responses:
+        '200':
+          description: The renamed section.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Section'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    delete:
+      operationId: deleteSection
+      tags: [sections]
+      summary: Delete a section; its images stay in the collection
+      description: |
+        CORE-SEC-8. At once and not into the trash: its images stay in the collection, in no section. For one hour,
+        `restoreSection` puts it back ("Undo"). Error codes: `content.collection-not-found`,
+        `content.section-not-found` (404). Since API 1.5.0.
+
+        Apps: token permission `library:write` (CORE-AUTH-13).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+        - $ref: '#/components/parameters/SectionIdPath'
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SectionDeletion'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/collections/{collectionId}/sections/{sectionId}/restore:
+    post:
+      operationId: restoreSection
+      tags: [sections]
+      summary: Put a deleted section back ("Undo")
+      description: |
+        CORE-SEC-8: up to one hour after `deleteSection`, the section comes back with the same id, and its images
+        that are still in the collection and in no section go back into it. Images moved to another section in the
+        meantime stay there. If the collection has meanwhile got a section with the same name, it gets the first
+        free number, such as "Lighting 2". Error codes: `content.collection-not-found`, `content.section-not-found`
+        (404: never deleted, or more than an hour ago). Since API 1.5.0.
+
+        Apps: token permission `library:write` (CORE-AUTH-13).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+        - $ref: '#/components/parameters/SectionIdPath'
+      responses:
+        '200':
+          description: The section as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Section'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/collections/{collectionId}/sections/{sectionId}/items:
+    get:
+      operationId: listSectionItems
+      tags: [sections]
+      summary: Images of a section, newest addition first
+      description: |
+        CORE-SEC-3: sorted by the date the image was added to the collection, newest first, then by `id`. Loaded in
+        parts. Error codes: `content.collection-not-found`, `content.section-not-found` (404),
+        `paging.limit-invalid`, `paging.cursor-invalid` (400). Since API 1.5.0.
+
+        Apps: token permission `library:read` (CORE-AUTH-13).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+        - $ref: '#/components/parameters/SectionIdPath'
+        - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
+        - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
+      responses:
+        '200':
+          description: One part of the list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GridImagePage'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/collections/{collectionId}/item-sections:
+    post:
+      operationId: moveToSections
+      tags: [sections]
+      summary: Move images into a section, to another one or out of it
+      description: |
+        CORE-SEC-5, 6. Each image gets the section named with it, or no section when `sectionId` is left out; it
+        stays in the collection either way. Images that are not in the collection are skipped. Answers the section
+        each moved image was in before, so that "Undo" sends that back. At most 500 images at once. It never
+        reorders the collections list. Error codes: `content.collection-not-found`, `content.section-not-found`
+        (404: a section that is not one of this collection), `content.too-many-items` (422). Since API 1.5.0.
+
+        Apps: token permission `library:write` (CORE-AUTH-13).
+      parameters:
+        - $ref: '#/components/parameters/CollectionIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SectionPlacements'
+      responses:
+        '200':
+          description: Where the moved images were before.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SectionPlacements'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
   /api/v1/items/{itemId}:
     get:
       operationId: getItem
@@ -428,9 +783,13 @@ paths:
       description: |
         The image with its details and collections (CORE-ITEM-1, 4, 5). With `in`, also the previous and the next
         image in that grid's order (CORE-ITEM-2): `library`, `unsorted`, or `collection` together with
-        `collectionId`. An image that does not exist, is in the trash or belongs to someone else is answered the
+        `collectionId`, and (since API 1.4.0) its `position` in that grid and the grid's `count`, for "12 of 48"
+        (MOB-LIB-7). Since API 1.5.0 also `section` with `collectionId` and `sectionId` (CORE-SEC-3), and
+        `outside-sections` with `collectionId`: the images of that collection in no section (CORE-SEC-2). An image that does not exist, is in the trash or belongs to someone else is answered the
         same way: `content.item-not-found` (404). `content.collection-not-found` (404) for an unknown
-        `collectionId`.
+        `collectionId`, `content.section-not-found` (404) for an unknown `sectionId`.
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/ItemIdPath'
         - name: in
@@ -442,7 +801,14 @@ paths:
         - name: collectionId
           in: query
           required: false
-          description: The collection, when `in=collection`.
+          description: The collection, when `in` is `collection`, `section` or `outside-sections`.
+          schema:
+            type: string
+            format: uuid
+        - name: sectionId
+          in: query
+          required: false
+          description: The section of `collectionId`, when `in=section`. Since API 1.5.0.
           schema:
             type: string
             format: uuid
@@ -464,6 +830,8 @@ paths:
         CORE-ITEM-3. Both are optional: empty or only spaces means none. Title at most 200 characters,
         description at most 2000; spaces around them are removed. Error codes: `content.item-not-found` (404),
         `content.title-invalid`, `content.description-invalid` (422).
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/ItemIdPath'
       requestBody:
@@ -490,6 +858,8 @@ paths:
         CORE-ITEM-7, CORE-LIB-3, 4. The images disappear from the library and all collections at once; they are
         removed for good after the days set on the server (30 by default, CORE-TRASH-6). Images that are not the user's or are already in the trash are ignored.
         At most 500 at once. Error code: `content.too-many-items` (422).
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       requestBody:
         required: true
         content:
@@ -510,6 +880,8 @@ paths:
         "Undo" after moving images to the trash (CORE-TRASH-1): they are back in the library and in their collections,
         exactly where they were. Images that are not the user's or not in the trash are ignored. At most 500 at once.
         Error code: `content.too-many-items` (422).
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       requestBody:
         required: true
         content:
@@ -521,6 +893,177 @@ paths:
           description: Back from the trash.
         default:
           $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/images/save-options:
+    get:
+      operationId: getSaveOptions
+      tags: [images]
+      summary: Everything a save popup needs
+      description: |
+        The limits for one image (CORE-IMG-4), the user's compression settings (CORE-IMG-14), whether originals
+        may be saved (CORE-IMG-16), the web app's last choice (CORE-IMG-3) and the room left on the disk
+        (CORE-IMG-11, 12). Apps and extensions may call it with a token (`images:write`); they keep their own last
+        choice. Since API 1.2.0.
+
+        Apps: token permission `images:write` (CORE-AUTH-7).
+      responses:
+        '200':
+          description: The options.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaveOptions'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/items/{itemId}/keep-original:
+    put:
+      operationId: keepOriginal
+      tags: [compression]
+      summary: Keep this original and stop suggesting to compress it
+      description: |
+        "Keep original" (CORE-COMP-2): hides the suggestion for this image for good; "Compress" stays in its menu.
+        `content.item-not-found` (404). Since API 1.2.0.
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
+      parameters:
+        - $ref: '#/components/parameters/ItemIdPath'
+      responses:
+        '204':
+          description: Kept.
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/items/{itemId}/compression:
+    post:
+      operationId: compressItem
+      tags: [compression]
+      summary: Compress one saved image
+      description: |
+        CORE-COMP-3. Converts the stored original to WebP with the user's current settings and points the image to
+        the new file; title, description, collections, source and date saved stay the same. The original file is
+        removed once nothing else uses it. If the result would not be smaller, nothing changes, the suggestion is
+        hidden ("Keep original") and the answer is `content.compression-not-smaller` (409). Other error codes:
+        `content.item-not-found` (404), `content.image-animated` (409), `content.image-already-compressed` (409),
+        `storage.image-unreadable` (422). Since API 1.2.0.
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
+      parameters:
+        - $ref: '#/components/parameters/ItemIdPath'
+      responses:
+        '200':
+          description: Compressed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompressionResult'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/items/compression-estimate:
+    post:
+      operationId: estimateCompression
+      tags: [compression]
+      summary: What compressing these images would do
+      description: |
+        For the confirmations (CORE-COMP-3, 4): how many of the images are originals that would be compressed, how
+        many are skipped, about how much space it frees, and the settings used. Images that are not the user's or are
+        in the trash are not counted. At most 500 at once. Error code: `content.too-many-items` (422). Since API 1.2.0.
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemIds'
+      responses:
+        '200':
+          description: The estimate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompressionEstimate'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/compression-runs:
+    post:
+      operationId: startCompressionRun
+      tags: [compression]
+      summary: Compress several images in the background
+      description: |
+        CORE-COMP-4. Takes the originals among the images (also those of 1 MB or less) and compresses them one after
+        the other in the background with the user's settings at the time each one is done; the run goes on after a
+        restart of the server. Already compressed and animated images, files that would not get smaller and images
+        moved to the trash meanwhile are skipped. Images that are not the user's are ignored. At most 500 at once.
+        Error code: `content.too-many-items` (422). Since API 1.2.0.
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ItemIds'
+      responses:
+        '202':
+          description: The run has started.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompressionRun'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+    get:
+      operationId: listOpenCompressionRuns
+      tags: [compression]
+      summary: My runs that are still going or whose summary I have not seen
+      description: |
+        So that the web app can show the summary at the end, also after the tab was closed (at most 20, newest
+        first). Since API 1.2.0.
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
+      responses:
+        '200':
+          description: The runs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompressionRunList'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/compression-runs/{runId}:
+    get:
+      operationId: getCompressionRun
+      tags: [compression]
+      summary: How a run is going
+      description: |
+        `content.compression-run-not-found` (404), also for runs of other users. Since API 1.2.0.
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
+      parameters:
+        - $ref: '#/components/parameters/RunIdPath'
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompressionRun'
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
+  /api/v1/compression-runs/{runId}/seen:
+    post:
+      operationId: markCompressionRunSeen
+      tags: [compression]
+      summary: The summary of a finished run was shown
+      description: |
+        `content.compression-run-not-found` (404). Since API 1.2.0.
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
+      parameters:
+        - $ref: '#/components/parameters/RunIdPath'
+      responses:
+        '204':
+          description: Noted.
+        default:
+          $ref: '../common/problem.yaml#/components/responses/Problem'
   /api/v1/items/collection-count:
     post:
       operationId: countItemsInCollections
@@ -529,6 +1072,8 @@ paths:
       description: |
         For the question before moving selected images to the trash (CORE-LIB-4). Images that are not the user's
         are not counted. At most 500 at once. Error code: `content.too-many-items` (422).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       requestBody:
         required: true
         content:
@@ -552,6 +1097,8 @@ paths:
       description: |
         The file as it is stored, to show it large (CORE-ITEM-1). Never changes, so the browser may keep it
         (`Cache-Control: private, max-age=31536000, immutable`). Error code: `content.item-not-found` (404).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/ItemIdPath'
       responses:
@@ -574,6 +1121,8 @@ paths:
         frame of an animated image (CORE-IMG-8). `animated`: a moving 400 px preview of an animated GIF or WebP
         (CORE-IMG-9; 404 for other images). Cached like the file. Error codes: `content.item-not-found`,
         `content.preview-not-found` (404).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/ItemIdPath'
         - name: size
@@ -601,6 +1150,8 @@ paths:
         animated image, which is why the web app offers only `original` for those). Sent as an attachment named
         after the title, else the name it was uploaded with, else the date it was saved. Error code:
         `content.item-not-found` (404).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/ItemIdPath'
         - name: format
@@ -627,6 +1178,8 @@ paths:
       description: |
         For the trash page (CORE-TRASH-2, 6): the days this server keeps things in the trash, and how many of the
         user's images and collections are in it.
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       responses:
         '200':
           description: The summary.
@@ -645,6 +1198,8 @@ paths:
         CORE-TRASH-2. Sorted by the time they were moved to the trash, newest first, then by `id`. Loaded in parts,
         see [paged lists](https://github.com/projectmagnest/magnest-core/blob/master/api-spec/docs/api-conventions.md#paged-lists).
         Error codes: `paging.limit-invalid`, `paging.cursor-invalid` (400).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
         - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
@@ -665,6 +1220,8 @@ paths:
       description: |
         CORE-TRASH-2. Sorted like the images. Loaded in parts. Error codes: `paging.limit-invalid`,
         `paging.cursor-invalid` (400).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '../common/paging.yaml#/components/parameters/PageLimit'
         - $ref: '../common/paging.yaml#/components/parameters/PageAfter'
@@ -686,6 +1243,8 @@ paths:
         CORE-TRASH-2: the image with the dates and the collections it will return to. It cannot be changed or
         downloaded while it is in the trash. An image that is not the user's or not in the trash:
         `content.item-not-found` (404).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/ItemIdPath'
       responses:
@@ -705,6 +1264,8 @@ paths:
       description: |
         The same previews as `/api/v1/items/{itemId}/preview/{size}`, for images in the trash (CORE-TRASH-2). The
         file itself is not offered. Error codes: `content.item-not-found`, `content.preview-not-found` (404).
+
+        Apps: token permission `library:read` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/ItemIdPath'
         - name: size
@@ -731,6 +1292,8 @@ paths:
         CORE-TRASH-4. Only the user's images that are in the trash; others are ignored. Their files are removed
         unless another item still uses them. Works when the disk is full. At most 500 at once. Error code:
         `content.too-many-items` (422).
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       requestBody:
         required: true
         content:
@@ -750,6 +1313,8 @@ paths:
       description: |
         CORE-TRASH-4. Its images are never deleted. A collection that is not the user's or not in the trash:
         `content.collection-not-found` (404).
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       parameters:
         - $ref: '#/components/parameters/CollectionIdPath'
       responses:
@@ -762,7 +1327,10 @@ paths:
       operationId: emptyTrash
       tags: [trash]
       summary: Delete everything in the user's trash forever
-      description: CORE-TRASH-4. Images and collections. Works when the disk is full.
+      description: |
+        CORE-TRASH-4. Images and collections. Works when the disk is full.
+
+        Apps: token permission `library:write` (since API 1.4.0, CORE-AUTH-13).
       responses:
         '204':
           description: The trash is empty.
@@ -779,6 +1347,20 @@ components:
         format: uuid
     ItemIdPath:
       name: itemId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SectionIdPath:
+      name: sectionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    RunIdPath:
+      name: runId
       in: path
       required: true
       schema:
@@ -819,8 +1401,164 @@ components:
       enum: [ok, low, full]
     SaveMode:
       type: string
-      description: '`original`: the file exactly as it is; `compressed`: high-quality WebP, at most 2560 px.'
+      description: '`original`: the file exactly as it is; `compressed`: WebP with the user''s longest side and quality.'
       enum: [original, compressed]
+    StoredAs:
+      type: string
+      description: |
+        How a saved image is stored: `original` (the file as it was uploaded) or `compressed` (CORE-COMP-1).
+        Since API 1.2.0.
+      enum: [original, compressed]
+    CompressionSettings:
+      type: object
+      description: The user's settings for compressed images (CORE-IMG-14).
+      required: [maxSide, quality]
+      properties:
+        maxSide:
+          type: integer
+          format: int32
+          description: Longest side in pixels (1024, 1080 or 1280); the short side for very tall or wide images.
+        quality:
+          type: integer
+          format: int32
+          description: WebP quality in percent (90, 95 or 100).
+    SaveOptions:
+      type: object
+      description: What a save popup needs (CORE-IMG-3, 4, 11, 12, 14, 16).
+      required: [limits, compression, originalsAllowed, lastSaveMode, diskSpace]
+      properties:
+        limits:
+          $ref: '#/components/schemas/ImageLimits'
+        compression:
+          $ref: '#/components/schemas/CompressionSettings'
+        originalsAllowed:
+          type: boolean
+          description: False while an admin has turned originals off; the popup then has no switch (CORE-IMG-16).
+        lastSaveMode:
+          $ref: '#/components/schemas/SaveMode'
+        diskSpace:
+          $ref: '#/components/schemas/DiskSpace'
+    ImageStorage:
+      type: object
+      description: |
+        How the image is stored (CORE-COMP-1, 2, 3). For a compressed image, `maxSide` and `quality` are the settings
+        used, and `originalWidth`, `originalHeight` and `originalSize` describe the file before compressing; each is
+        left out when it is not known (images compressed before API 1.2.0 have no size from before).
+      required: [storedAs, keepOriginal, canCompress, suggestCompress]
+      properties:
+        storedAs:
+          $ref: '#/components/schemas/StoredAs'
+        maxSide:
+          type: integer
+          format: int32
+          nullable: true
+        quality:
+          type: integer
+          format: int32
+          nullable: true
+        originalWidth:
+          type: integer
+          format: int32
+          nullable: true
+        originalHeight:
+          type: integer
+          format: int32
+          nullable: true
+        originalSize:
+          type: integer
+          format: int64
+          nullable: true
+        keepOriginal:
+          type: boolean
+          description: The user chose "Keep original".
+        canCompress:
+          type: boolean
+          description: '"Compress" is offered: an original that is not animated.'
+        suggestCompress:
+          type: boolean
+          description: Show the suggestion line (an original over 1 MB, not animated, not kept).
+    CompressionResult:
+      type: object
+      required: [item, freedBytes]
+      properties:
+        item:
+          $ref: '#/components/schemas/ItemDetail'
+        freedBytes:
+          type: integer
+          format: int64
+          description: Space really freed; 0 while the original is still used by another image.
+    CompressionEstimate:
+      type: object
+      required: [toCompress, alreadyCompressed, animated, estimatedFreedBytes, sharedFiles, compression]
+      properties:
+        toCompress:
+          type: integer
+          format: int32
+          description: Originals that would be compressed.
+        alreadyCompressed:
+          type: integer
+          format: int32
+        animated:
+          type: integer
+          format: int32
+        estimatedFreedBytes:
+          type: integer
+          format: int64
+          description: |
+            About how much space compressing frees, counting only files nothing else uses. Files that would not get
+            smaller are found only while compressing.
+        sharedFiles:
+          type: integer
+          format: int32
+          description: Of `toCompress`, the images whose file is also used elsewhere, so that no space is freed yet.
+        compression:
+          $ref: '#/components/schemas/CompressionSettings'
+    CompressionRunList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CompressionRun'
+    CompressionRun:
+      type: object
+      description: Compressing several images in the background (CORE-COMP-4).
+      required: [id, state, total, compressed, skipped, failed, freedBytes, startedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        state:
+          type: string
+          description: '`running`, or `finished`.'
+          enum: [running, finished]
+        total:
+          type: integer
+          format: int32
+          description: Images in the run, skipped ones included.
+        compressed:
+          type: integer
+          format: int32
+        skipped:
+          type: integer
+          format: int32
+          description: Already compressed, animated, would not get smaller, or moved to the trash meanwhile.
+        failed:
+          type: integer
+          format: int32
+          description: Could not be read; they stay unchanged.
+        freedBytes:
+          type: integer
+          format: int64
+          description: Space really freed so far.
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
     DuplicateHandling:
       type: string
       description: '`hold`: answer with the image the user already has; `save`: save it anyway.'
@@ -838,7 +1576,7 @@ components:
     GridContext:
       type: string
       description: The grid an item was opened from.
-      enum: [library, unsorted, collection]
+      enum: [library, unsorted, collection, section, outside-sections]
     ImageUploadResult:
       type: object
       description: Exactly one of `item` (saved, 201) and `duplicateOf` (not saved, 200).
@@ -847,6 +1585,8 @@ components:
           $ref: '#/components/schemas/GridImage'
         duplicateOf:
           $ref: '#/components/schemas/DuplicateOf'
+        storedAs:
+          $ref: '#/components/schemas/StoredAs'
     DuplicateOf:
       type: object
       description: The image the user already has with exactly the same file (CORE-IMG-7).
@@ -858,6 +1598,12 @@ components:
         savedAt:
           type: string
           format: date-time
+        collectionId:
+          type: string
+          format: uuid
+          description: |
+            Only when the image is hidden from the library (CORE-HID-5): the hidden collection it was added to last,
+            so that the link opens it there (`getItem` with `in=collection`). Since API 1.5.0.
     GridImagePage:
       type: object
       description: A part of a grid of images.
@@ -914,7 +1660,7 @@ components:
         images:
           type: integer
           format: int64
-          description: Images in the library, not in the trash.
+          description: Images in the library, not in the trash and not hidden (CORE-HID-4, since API 1.5.0).
         unsorted:
           type: integer
           format: int64
@@ -932,7 +1678,7 @@ components:
           $ref: '../common/paging.yaml#/components/schemas/NextCursor'
     Collection:
       type: object
-      required: [id, name, imageCount, newestImages, createdAt]
+      required: [id, name, imageCount, newestImages, createdAt, sectionCount, imagesOutsideSections, hidden]
       properties:
         id:
           type: string
@@ -954,6 +1700,38 @@ components:
         createdAt:
           type: string
           format: date-time
+        sectionCount:
+          type: integer
+          format: int64
+          description: How many sections the collection has (CORE-SEC-1). Since API 1.5.0.
+        imagesOutsideSections:
+          type: integer
+          format: int64
+          description: Of `imageCount`, the images in no section ("Not in a section", CORE-SEC-2). Since API 1.5.0.
+        hidden:
+          type: boolean
+          description: Hidden from the library (CORE-HID-1, 3). Since API 1.5.0.
+    LibraryChange:
+      type: object
+      required: [images]
+      description: How many images left the library (hiding) or came back (showing), for the message. Since API 1.5.0.
+      properties:
+        images:
+          type: integer
+          format: int64
+    CollectionTrashCheck:
+      type: object
+      required: [imageCount, imagesInNoOtherCollection]
+      description: CORE-HID-6. Since API 1.5.0.
+      properties:
+        imageCount:
+          type: integer
+          format: int64
+          description: Images in the collection, not counting those in the trash.
+        imagesInNoOtherCollection:
+          type: integer
+          format: int64
+          description: Of those, the images in no other collection outside the trash.
     CollectionDetails:
       type: object
       required: [name]
@@ -986,13 +1764,20 @@ components:
           format: date-time
           nullable: true
           description: 'Only for "Undo": the time it had been added before (from `removeFromCollection`).'
+        sectionId:
+          type: string
+          format: uuid
+          nullable: true
+          description: |
+            Only for "Undo": the section of this collection it was in (from `removeFromCollection`). If that section
+            is gone, the image is put back in no section. Since API 1.5.0.
     CollectionRemovals:
       type: object
       required: [items]
       properties:
         items:
           type: array
-          description: The images that were in the collection, with the time each had been added.
+          description: The images that were in the collection, with the time each had been added and its section.
           items:
             $ref: '#/components/schemas/CollectionAddition'
     ItemIds:
@@ -1016,13 +1801,19 @@ components:
     ItemDetail:
       type: object
       description: One image with everything the item view shows (CORE-ITEM-1 to 5).
-      required: [image, size, collections, screenshot]
+      required: [image, size, collections, screenshot, storage]
       properties:
         image:
           $ref: '#/components/schemas/GridImage'
         screenshot:
           type: boolean
-          description: True when the image was saved as a screenshot by the extension (CORE-ITEM-5). Since API 1.1.0.
+          description: True when the image was saved as a screenshot, by the extension or from a phone (CORE-ITEM-5). Since API 1.1.0.
+        screenshotApp:
+          type: string
+          nullable: true
+          description: The app the screenshot was taken in, such as `Instagram`, if the phone knew it (MOB-IMG-4). Since API 1.4.0.
+        storage:
+          $ref: '#/components/schemas/ImageStorage'
         description:
           type: string
           nullable: true
@@ -1053,6 +1844,18 @@ components:
           format: uuid
           nullable: true
           description: The image after this one in the grid of `in`; left out at the end or without `in`.
+        position:
+          type: integer
+          format: int64
+          nullable: true
+          description: |
+            The place of this image in the grid of `in`, counted from 1 in the grid's order; left out without `in`
+            or when the image is not in that grid. Since API 1.4.0.
+        count:
+          type: integer
+          format: int64
+          nullable: true
+          description: How many images the grid of `in` holds; left out like `position`. Since API 1.4.0.
     CollectionRef:
       type: object
       required: [id, name]
@@ -1062,6 +1865,8 @@ components:
           format: uuid
         name:
           type: string
+        section:
+          $ref: '#/components/schemas/SectionRef'
     CollectionName:
       type: object
       required: [id, name]
@@ -1072,6 +1877,11 @@ components:
           format: uuid
         name:
           type: string
+        hidden:
+          type: boolean
+          description: |
+            Hidden from the library: the save popup shows the crossed-out eye and "Hidden" (CORE-HID-5). Left out
+            for collections that are shown. Since API 1.5.0.
     ItemDetailsUpdate:
       type: object
       description: Both fields are sent every time; empty or null means none.
@@ -1162,6 +1972,17 @@ components:
         purgeAt:
           type: string
           format: date-time
+        hidden:
+          type: boolean
+          description: |
+            It was hidden, and comes back hidden (CORE-HID-6). Left out for collections that were shown. Since API
+            1.5.0.
+        imagesTrashedWithIt:
+          type: integer
+          format: int64
+          description: |
+            Images that went to the trash together with it (`withImages=true`) and are still there: `restoreCollection`
+            with `withImages=true` brings them back. Left out when there are none. Since API 1.5.0.
     TrashedImageDetail:
       type: object
       description: One image in the trash, for its page (CORE-TRASH-2).
@@ -1184,3 +2005,82 @@ components:
           description: The collections it was in and returns to when restored (those outside the trash), by name.
           items:
             $ref: '#/components/schemas/CollectionRef'
+    SectionRef:
+      type: object
+      description: The section an image is in inside one collection (CORE-SEC-6); left out for no section. Since API 1.5.0.
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    SectionPage:
+      type: object
+      description: A part of the list of a collection's sections.
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Section'
+        nextCursor:
+          $ref: '../common/paging.yaml#/components/schemas/NextCursor'
+    Section:
+      type: object
+      description: A section of a collection (CORE-SEC-1). Since API 1.5.0.
+      required: [id, collectionId, name, imageCount, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        collectionId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        imageCount:
+          type: integer
+          format: int64
+          description: Images in the section, not counting those in the trash.
+        newestImage:
+          $ref: '#/components/schemas/GridImage'
+        createdAt:
+          type: string
+          format: date-time
+    SectionDetails:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: 1 to 100 characters after removing spaces around it.
+    SectionDeletion:
+      type: object
+      required: [imagesMovedBack]
+      properties:
+        imagesMovedBack:
+          type: integer
+          format: int64
+          description: How many images (outside the trash) are now in no section, for the message (CORE-SEC-8).
+    SectionPlacements:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: 1 to 500 images, each with its section.
+          items:
+            $ref: '#/components/schemas/SectionPlacement'
+    SectionPlacement:
+      type: object
+      required: [itemId]
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        sectionId:
+          type: string
+          format: uuid
+          nullable: true
+          description: A section of the collection; left out for no section.

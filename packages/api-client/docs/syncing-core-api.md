@@ -30,3 +30,18 @@ From magnest-core's [API compatibility](https://github.com/projectmagnest/magnes
   ([connecting](../../../packages/core/docs/connecting.md#minimum-server)).
 - When the extension needs a newer endpoint, check the server's `apiVersion` before offering the feature, and keep
   the queue safe: queued saves are never lost because of a version difference.
+
+## API versions the extension uses
+
+The vendored copy is API **1.5.0** (`0.1.0-alpha.4`). What the extension offers depends on the connected server's
+`apiVersion`, read from `server/info` each time the server is resolved (`serverFeatures` in
+[saving images](../../../packages/core/docs/saving-images.md#server-versions)):
+
+| From  | Feature                                                                                                       |
+| ----- | ------------------------------------------------------------------------------------------------------------- |
+| 1.1.0 | Connecting (required), saving with `Idempotency-Key`, `sourceUrl`, `screenshot`; `GET /collection-names`      |
+| 1.2.0 | `GET /images/save-options` (size and quality, originals turned off), `storedAs` in the upload answer          |
+| 1.3.0 | 503 `updates.update-in-progress` while the server prepares an update                                          |
+| 1.5.0 | Sections (`GET /collections/{id}/sections`, `sectionId`), `CollectionName.hidden`, `DuplicateOf.collectionId` |
+
+Below a version the feature is simply not offered; the popup works as with the older server.

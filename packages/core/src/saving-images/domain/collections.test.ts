@@ -64,3 +64,37 @@ describe('EXT-IMG-2: a new collection follows the rules of the web app', () => {
     expect(checkCollectionName('🍂'.repeat(100), existing).ok).toBe(true);
   });
 });
+
+describe('EXT-IMG-2, CORE-HID-5: hidden collections', () => {
+  const withHidden = [
+    { id: 'c-1', name: 'Mountains' },
+    { id: 'c-9', name: 'Memes', hidden: true as const },
+    { id: 'c-2', name: 'Autumn palette' },
+  ];
+
+  it('keeps a hidden collection in its usual place, marked', () => {
+    expect(collectionList(withHidden, undefined, true).entries).toEqual([
+      { kind: 'unsorted' },
+      { kind: 'collection', id: 'c-1', name: 'Mountains' },
+      { kind: 'collection', id: 'c-9', name: 'Memes', hidden: true },
+      { kind: 'collection', id: 'c-2', name: 'Autumn palette' },
+    ]);
+  });
+
+  it('puts a hidden collection chosen last time second and selects it, still marked', () => {
+    const list = collectionList(withHidden, 'c-9', true);
+    expect(list.entries[1]).toEqual({ kind: 'collection', id: 'c-9', name: 'Memes', hidden: true });
+    expect(list.selected).toEqual({ kind: 'collection', id: 'c-9', name: 'Memes', hidden: true });
+  });
+
+  it('shows no mark for a server older than API 1.5.0', () => {
+    expect(collectionList(withHidden).entries.some((entry) => entry.kind === 'collection' && entry.hidden)).toBe(false);
+  });
+
+  it('finds hidden collections by name in the search, still marked', () => {
+    const { entries } = collectionList(withHidden, undefined, true);
+    expect(filterCollections(entries, 'mem', 'Unsorted')).toEqual([
+      { kind: 'collection', id: 'c-9', name: 'Memes', hidden: true },
+    ]);
+  });
+});

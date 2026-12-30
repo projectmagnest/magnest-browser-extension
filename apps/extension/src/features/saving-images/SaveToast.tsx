@@ -2,7 +2,7 @@ import type { SaveOutcome } from '@magnest-ext/core';
 import { Button, Toast } from '@magnest-ext/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { notSavedText } from './texts';
+import { notSavedText, savedText } from './texts';
 
 /** How long the message stays on the page: "for a few seconds" after saving; longer when it offers something. */
 export const SAVED_MS = 5000;
@@ -21,7 +21,8 @@ export interface ToastActions {
 /**
  * The message on the page after "Save" (EXT-IMG-6, 7): "Saving…", then "Saved to …" with "Open", the duplicate with
  * "Save anyway" and "Open", or why it was not saved. It closes by itself unless the pointer or the focus is on it;
- * Escape closes it. Mockups: saved.html, saved-duplicate.html.
+ * Escape closes it. Mockups: saved.html, saved-section.html, saved-section-gone.html, saved-hidden.html,
+ * saved-duplicate.html, saved-duplicate-hidden.html, save-failed.html.
  */
 export function SaveToast({ state, actions }: { state: ToastState; actions: ToastActions }) {
   const { t } = useTranslation();
@@ -70,7 +71,7 @@ export function SaveToast({ state, actions }: { state: ToastState; actions: Toas
     },
   };
 
-  const open = (url: string) => (
+  const open = (url: string, label = t('saving.toast.open')) => (
     <Button
       variant="quiet"
       size="small"
@@ -78,7 +79,7 @@ export function SaveToast({ state, actions }: { state: ToastState; actions: Toas
         actions.onOpen(url);
       }}
     >
-      {t('saving.toast.open')}
+      {label}
     </Button>
   );
 
@@ -92,10 +93,17 @@ export function SaveToast({ state, actions }: { state: ToastState; actions: Toas
     case 'saved':
       return (
         <div {...hold}>
-          <Toast tone="success" actions={open(state.itemUrl)} inline>
-            {t('saving.toast.saved', {
-              collection: state.target.kind === 'unsorted' ? t('saving.collections.unsorted') : state.target.name,
-            })}
+          <Toast
+            tone={state.sectionGone === undefined ? 'success' : 'warning'}
+            actions={
+              // Saved only into a hidden collection, the library does not show it: "Open Memes" opens the collection.
+              state.collectionUrl !== undefined && state.target.kind === 'collection'
+                ? open(state.collectionUrl, t('saving.toast.openCollection', { collection: state.target.name }))
+                : open(state.itemUrl)
+            }
+            inline
+          >
+            {savedText(t, state)}
           </Toast>
         </div>
       );
@@ -121,7 +129,7 @@ export function SaveToast({ state, actions }: { state: ToastState; actions: Toas
               </>
             }
           >
-            {t('saving.toast.duplicate')}
+            {t(state.hidden ? 'saving.toast.duplicateHidden' : 'saving.toast.duplicate')}
           </Toast>
         </div>
       );

@@ -26,6 +26,7 @@
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm arch && pnpm test && pnpm build && pnpm check:extension && pnpm check:docs",
     "e2e": "pnpm --filter @magnest-ext/e2e e2e",
     "e2e:core": "pnpm --filter @magnest-ext/e2e e2e:core",
+    "e2e:update": "pnpm --filter @magnest-ext/e2e e2e:update",
     "sync:core-api": "node tooling/scripts/sync-core-api.mjs",
     "sync:tokens": "node tooling/scripts/sync-tokens.mjs",
     "screenshot": "pnpm --filter @magnest-ext/e2e screenshot"

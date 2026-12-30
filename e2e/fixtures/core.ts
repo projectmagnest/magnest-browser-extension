@@ -50,3 +50,85 @@ export async function connectToCore(page: Page): Promise<void> {
   await window.getByRole('button', { name: 'Connect' }).click();
   await expect(page.getByRole('heading', { name: 'You are connected' })).toBeVisible();
 }
+
+/** CORE-IMG-14: the user's own size and quality for compressed images. */
+export async function setImageSettings(settings: Schemas['ImageSettingsChange']): Promise<void> {
+  const { api, csrf } = await webSession();
+  const answer = await api.put('/api/v1/users/me/image-settings', { data: settings, headers: await csrf() });
+  expect(answer.ok()).toBe(true);
+}
+
+/** CORE-IMG-16: Admin › Images › "Always compress images" (Alex is the admin). */
+export async function setAlwaysCompress(alwaysCompress: boolean): Promise<void> {
+  const { api, csrf } = await webSession();
+  const current = (await (await api.get('/api/v1/admin/image-settings')).json()) as Schemas['ServerImageSettings'];
+  const answer = await api.put('/api/v1/admin/image-settings', {
+    data: { ...current, alwaysCompress },
+    headers: await csrf(),
+  });
+  expect(answer.ok()).toBe(true);
+}
+
+/** The item behind an "Open" address of the web app (`/items/<id>…`). */
+export async function itemOf(url: string): Promise<Schemas['ItemDetail']> {
+  const { api } = await webSession();
+  const id = new URL(url).pathname.split('/').at(-1) ?? '';
+  const answer = await api.get(`/api/v1/items/${id}`);
+  expect(answer.status()).toBe(200);
+  return (await answer.json()) as Schemas['ItemDetail'];
+}
+
+/** The API version of the server under test (sections and hidden collections from 1.5.0). */
+export async function coreApiVersion(): Promise<string> {
+  const { api } = await webSession();
+  return ((await (await api.get('/api/v1/server/info')).json()) as Schemas['ServerInfo']).apiVersion;
+}
+
+/** A new collection with a name no earlier test used; optionally with sections (created oldest first). */
+export async function createCollection(
+  name: string,
+  sections: readonly string[] = [],
+): Promise<{ id: string; name: string; sections: Schemas['Section'][] }> {
+  const { api, csrf } = await webSession();
+  const unique = `${name} ${String(Date.now() % 1_000_000)}`;
+  const created = await api.post('/api/v1/collections', { data: { name: unique }, headers: await csrf() });
+  expect(created.status()).toBe(201);
+  const { id } = (await created.json()) as Schemas['Collection'];
+  const made: Schemas['Section'][] = [];
+  for (const section of sections) {
+    const answer = await api.post(`/api/v1/collections/${id}/sections`, {
+      data: { name: section },
+      headers: await csrf(),
+    });
+    expect(answer.status()).toBe(201);
+    made.push((await answer.json()) as Schemas['Section']);
+  }
+  return { id, name: unique, sections: made };
+}
+
+/** CORE-HID-1: hides a collection from the library. */
+export async function hideCollection(id: string): Promise<void> {
+  const { api, csrf } = await webSession();
+  expect((await api.put(`/api/v1/collections/${id}/hidden`, { headers: await csrf() })).ok()).toBe(true);
+}
+
+/** CORE-SEC-8: deletes a section, as in the web app (its images stay in the collection). */
+export async function deleteSection(collectionId: string, sectionId: string): Promise<void> {
+  const { api, csrf } = await webSession();
+  const answer = await api.delete(`/api/v1/collections/${collectionId}/sections/${sectionId}`, {
+    headers: await csrf(),
+  });
+  expect(answer.ok()).toBe(true);
+}
+
+/** The ids of the images in a collection, or in one of its sections (first page, enough for these tests). */
+export async function imagesIn(collectionId: string, sectionId?: string): Promise<string[]> {
+  const { api } = await webSession();
+  const path =
+    sectionId === undefined
+      ? `/api/v1/collections/${collectionId}/items`
+      : `/api/v1/collections/${collectionId}/sections/${sectionId}/items`;
+  const answer = await api.get(path, { params: { limit: 100 } });
+  expect(answer.status()).toBe(200);
+  return ((await answer.json()) as Schemas['GridImagePage']).items.map((item) => item.id);
+}

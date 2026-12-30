@@ -12,16 +12,27 @@ import type {
   PendingSaveStore,
   Rect,
   SavePreferences,
+  SaveOptions,
+  SaveOptionsReader,
   SavePreferencesStore,
+  SectionChoice,
+  SectionsApi,
+  SectionsPageResult,
   UploadRequest,
   UploadResult,
 } from '@magnest-ext/core';
 
-/** The server's collections and limits for one test; `problem` makes every call fail. */
-export class FakeCollectionsApi implements CollectionsApi, ImageLimitsReader {
+/**
+ * The server's collections, limits and save options for one test; `problem` makes every call fail,
+ * `optionsProblem` only the save options.
+ */
+export class FakeCollectionsApi implements CollectionsApi, ImageLimitsReader, SaveOptionsReader {
   names: CollectionName[] = [];
   limits: ImageLimits = { maxFileSize: 35_000_000, maxPixels: 100_000_000 };
+  compression = { maxSide: 1024, quality: 95 };
+  originalsAllowed = true;
   problem: CallProblem | undefined;
+  optionsProblem: CallProblem | undefined;
   createProblem: Exclude<CreateCollectionResult, { ok: true }>['problem'] | undefined;
   readonly created: string[] = [];
 
@@ -33,6 +44,13 @@ export class FakeCollectionsApi implements CollectionsApi, ImageLimitsReader {
     return Promise.resolve(this.problem ? { ok: false, problem: this.problem } : { ok: true, value: this.limits });
   }
 
+  readOptions(): Promise<CallResult<SaveOptions>> {
+    const problem = this.optionsProblem ?? this.problem;
+    if (problem) return Promise.resolve({ ok: false, problem });
+    const { limits, compression, originalsAllowed } = this;
+    return Promise.resolve({ ok: true, value: { limits, compression, originalsAllowed } });
+  }
+
   create(_origin: string, _token: string, name: string): Promise<CreateCollectionResult> {
     const problem = this.createProblem ?? this.problem;
     if (problem) return Promise.resolve({ ok: false, problem });
@@ -40,6 +58,44 @@ export class FakeCollectionsApi implements CollectionsApi, ImageLimitsReader {
     this.created.push(name);
     this.names = [collection, ...this.names];
     return Promise.resolve({ ok: true, value: collection });
+  }
+}
+
+/**
+ * The sections of each collection (newest first), in pages of `pageSize` with numeric cursors, like the server.
+ * `problem` fails every call; `failAfterPages` fails the page after that many; `staleCursorOnce` answers
+ * `cursor-invalid` once for the first cursor sent. Records each call.
+ */
+export class FakeSectionsApi implements SectionsApi {
+  readonly byCollection = new Map<string, SectionChoice[]>();
+  readonly calls: { collectionId: string; after: string | undefined }[] = [];
+  pageSize = 100;
+  problem: Exclude<SectionsPageResult, { ok: true }>['problem'] | undefined;
+  failAfterPages: number | undefined;
+  staleCursorOnce = false;
+
+  /** Gives `collectionId` sections named by `names`, ids `<collectionId>-s<n>`. */
+  add(collectionId: string, ...names: string[]): SectionChoice[] {
+    const sections = names.map((name, i) => ({ id: `${collectionId}-s${String(i + 1)}`, name, collectionId }));
+    this.byCollection.set(collectionId, sections);
+    return sections;
+  }
+
+  listSections(_origin: string, _token: string, collectionId: string, after?: string): Promise<SectionsPageResult> {
+    this.calls.push({ collectionId, after });
+    if (this.problem) return Promise.resolve({ ok: false, problem: this.problem });
+    if (this.failAfterPages !== undefined && this.calls.length > this.failAfterPages)
+      return Promise.resolve({ ok: false, problem: 'failed' });
+    if (after !== undefined && this.staleCursorOnce) {
+      this.staleCursorOnce = false;
+      return Promise.resolve({ ok: false, problem: 'cursor-invalid' });
+    }
+    const all = this.byCollection.get(collectionId);
+    if (!all) return Promise.resolve({ ok: false, problem: 'collection-not-found' });
+    const start = after === undefined ? 0 : Number(after);
+    const end = start + this.pageSize;
+    const sections = all.slice(start, end);
+    return Promise.resolve({ ok: true, value: end < all.length ? { sections, next: String(end) } : { sections } });
   }
 }
 

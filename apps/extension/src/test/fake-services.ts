@@ -6,6 +6,7 @@ import type {
   FinishOutcome,
   SaveOutcome,
   SaveView,
+  SectionsAnswer,
   SignInWindowResult,
   StartOutcome,
 } from '@magnest-ext/core';
@@ -25,6 +26,8 @@ export interface FakeAnswers {
   /** What `saveImage` and `resendSave` answer, in order; the last one repeats. */
   saveOutcomes: (SaveOutcome | Error)[];
   original: OriginalResult | Error;
+  /** EXT-IMG-2: the sections by collection id; a collection not listed has none. */
+  sections: Record<string, SectionsAnswer | Error>;
   toolbarNotice: ToolbarNotice | null;
 }
 
@@ -43,8 +46,11 @@ export class FakeServices implements ExtensionServices {
     save: null,
     saveOutcomes: [{ kind: 'saved', itemUrl: 'http://nas:8080/items/item-1', target: { kind: 'unsorted' } }],
     original: 'replaced',
+    sections: {},
     toolbarNotice: null,
   };
+  /** While a collection has a promise here, its sections answer only when it resolves (answers out of order). */
+  readonly sectionsDelay = new Map<string, Promise<void>>();
   /** While set, `saveImage` and `resendSave` answer only when this promise resolves. */
   saveDelay: Promise<void> | undefined;
   permissionGranted = true;
@@ -79,10 +85,19 @@ export class FakeServices implements ExtensionServices {
       return this.answer(`changeServer ${String(confirmed)}`, outcome);
     },
     getSave: (id) => this.answer(`getSave ${id}`, this.answers.save),
-    saveImage: ({ id, choice, mode }) => {
+    saveImage: ({ id, choice, mode, section }) => {
       const target =
         choice.kind === 'collection' ? choice.id : choice.kind === 'new' ? `new:${choice.name}` : 'unsorted';
-      return this.nextOutcome(`saveImage ${id} ${target} ${mode}`);
+      const into = section ? ` section ${section.id}` : '';
+      return this.nextOutcome(`saveImage ${id} ${target} ${mode}${into}`);
+    },
+    getSections: ({ saveId, collectionId }) => {
+      const answer = this.answer<SectionsAnswer>(
+        `getSections ${saveId} ${collectionId}`,
+        this.answers.sections[collectionId] ?? { kind: 'none' },
+      );
+      const delay = this.sectionsDelay.get(collectionId);
+      return delay ? delay.then(() => answer) : answer;
     },
     resendSave: ({ id, duplicates }) => this.nextOutcome(`resendSave ${id} ${duplicates}`),
     cancelSave: (id) => this.answer(`cancelSave ${id}`, undefined),

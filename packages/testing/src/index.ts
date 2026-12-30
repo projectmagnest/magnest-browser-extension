@@ -4,6 +4,8 @@ export {
   gridImage,
   notMagnest,
   problemResponse,
+  saveOptions,
+  section,
   tokenGrant,
   tokenInfo,
   type UploadRecord,

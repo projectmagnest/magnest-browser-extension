@@ -59,6 +59,9 @@ export const coreApi = (origin: string) => ({
         imageCount: 0,
         newestImages: [],
         createdAt: '2026-12-22T10:00:00Z',
+        sectionCount: 0,
+        imagesOutsideSections: 0,
+        hidden: false,
       };
       return HttpResponse.json(collection, { status: 201 });
     }),
@@ -66,11 +69,45 @@ export const coreApi = (origin: string) => ({
   imageLimits: (limits: Schemas['ImageLimits'] = { maxFileSize: 35_000_000, maxPixels: 100_000_000 }) =>
     http.get(`${origin}/api/v1/images/limits`, () => HttpResponse.json(limits)),
 
+  /** `GET /api/v1/images/save-options` (API 1.2.0), or a problem code. */
+  saveOptions: (options: Partial<Schemas['SaveOptions']> | { status: number; code: string } = {}) =>
+    http.get(`${origin}/api/v1/images/save-options`, () =>
+      'status' in options && 'code' in options
+        ? problem(options.status, options.code)
+        : HttpResponse.json(saveOptions(options)),
+    ),
+
   /**
-   * `POST /api/v1/images`: saves (201), answers a duplicate (200) or a problem. Records query, headers and body.
+   * `GET /api/v1/collections/{id}/sections` (API 1.5.0): `sections` in pages of `limit` (numeric cursors), or a problem
+   * code. Records each query.
+   */
+  sections: (
+    collectionId: string,
+    sections: Schemas['Section'][] | { status: number; code: string },
+    queries: Record<string, string>[] = [],
+  ) =>
+    http.get(`${origin}/api/v1/collections/${collectionId}/sections`, ({ request }) => {
+      const query = Object.fromEntries(new URL(request.url).searchParams);
+      queries.push(query);
+      if (!Array.isArray(sections)) return problem(sections.status, sections.code);
+      const start = Number(query['after'] ?? '0');
+      const end = start + Number(query['limit'] ?? '50');
+      const page: Schemas['SectionPage'] = {
+        items: sections.slice(start, end),
+        ...(end < sections.length ? { nextCursor: String(end) } : {}),
+      };
+      return HttpResponse.json(page);
+    }),
+
+  /**
+   * `POST /api/v1/images`: saves (201, with `storedAs` when given), answers a duplicate (200) or a problem. Records
+   * query, headers and body.
    */
   uploadImage: (
-    answer: { kind: 'saved' } | { kind: 'duplicate'; itemId: string } | { status: number; code: string },
+    answer:
+      | { kind: 'saved'; storedAs?: Schemas['StoredAs'] }
+      | { kind: 'duplicate'; itemId: string; collectionId?: string }
+      | { status: number; code: string },
     uploads: UploadRecord[] = [],
   ) =>
     http.post(`${origin}/api/v1/images`, async ({ request }) => {
@@ -84,9 +121,18 @@ export const coreApi = (origin: string) => ({
       });
       if ('status' in answer) return problem(answer.status, answer.code);
       if (answer.kind === 'duplicate') {
-        return HttpResponse.json({ duplicateOf: { itemId: answer.itemId, savedAt: '2026-01-02T10:00:00Z' } });
+        const duplicateOf: Schemas['DuplicateOf'] = {
+          itemId: answer.itemId,
+          savedAt: '2026-01-02T10:00:00Z',
+          ...(answer.collectionId === undefined ? {} : { collectionId: answer.collectionId }),
+        };
+        return HttpResponse.json({ duplicateOf });
       }
-      return HttpResponse.json({ item: gridImage() }, { status: 201 });
+      const saved: Schemas['ImageUploadResult'] = {
+        item: gridImage(),
+        ...(answer.storedAs ? { storedAs: answer.storedAs } : {}),
+      };
+      return HttpResponse.json(saved, { status: 201 });
     }),
 });
 
@@ -97,6 +143,25 @@ export interface UploadRecord {
   readonly authorization: string | null;
   readonly body: Uint8Array;
 }
+
+/** What magnest-core answers by default: its limits, 1024 px and 95 %, originals allowed, room on the disk. */
+export const saveOptions = (overrides: Partial<Schemas['SaveOptions']> = {}): Schemas['SaveOptions'] => ({
+  limits: { maxFileSize: 35_000_000, maxPixels: 100_000_000 },
+  compression: { maxSide: 1024, quality: 95 },
+  originalsAllowed: true,
+  lastSaveMode: 'compressed',
+  diskSpace: { state: 'ok' },
+  ...overrides,
+});
+
+/** A section as the server answers it (CORE-SEC-1). */
+export const section = (collectionId: string, id: string, name: string): Schemas['Section'] => ({
+  id,
+  collectionId,
+  name,
+  imageCount: 0,
+  createdAt: '2026-12-27T10:00:00Z',
+});
 
 export const gridImage = (overrides: Partial<Schemas['GridImage']> = {}): Schemas['GridImage'] => ({
   id: '00000000-0000-4000-8000-0000000000a1',

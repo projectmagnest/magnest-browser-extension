@@ -31,12 +31,16 @@ pnpm install --frozen-lockfile
 pnpm check                  # format, lint, types, architecture, all Vitest levels + coverage, build, extension check, doc links
 pnpm e2e                    # Playwright, stub suite
 pnpm e2e:core               # Playwright against magnest-core's image, when required (below)
+pnpm e2e:update             # an older build updated to this one, when required (below)
 ```
 
 - `pnpm e2e` is required for every change in `apps/extension`, `packages/*` (except docs only) or `e2e`.
 - `pnpm e2e:core` is required when the change touches how the extension talks to the server (adapters, api-client,
   the core suite). It needs `projectmagnest/magnest:dev` (built in magnest-core with `./gradlew :app:dockerImage`);
   if the image or Docker is missing, ask the user, or report it as not run with the reason.
+- `pnpm e2e:update` is required when the change touches what the extension stores (connection, addresses,
+  preferences, pending saves, their shapes) or the background's start: the data of the previous version must still
+  work (e2e/docs/update-test.md).
 - On failure: read the output and `e2e/test-results/`, fix the cause, run the failed command again, then the step.
   A flaky test is a failure to investigate.
 - Afterwards `docker ps --filter name=magnest-ext-e2e` shows nothing.

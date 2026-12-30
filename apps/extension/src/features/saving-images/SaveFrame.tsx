@@ -1,4 +1,4 @@
-import type { CollectionNameProblem, SaveChoice, SaveMode, SaveOutcome } from '@magnest-ext/core';
+import type { CollectionNameProblem, SaveChoice, SaveMode, SaveOutcome, SectionChoice } from '@magnest-ext/core';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useServices } from '../../app';
@@ -90,9 +90,10 @@ export function SaveFrame({ saveId }: { saveId: string | undefined }) {
           view={view}
           nameProblem={nameProblem}
           actions={{
-            onSave: (choice: SaveChoice, mode: SaveMode) => {
-              void send(() => background.saveImage({ id, choice, mode }));
+            onSave: (choice: SaveChoice, mode: SaveMode, section?: SectionChoice) => {
+              void send(() => background.saveImage({ id, choice, mode, ...(section ? { section } : {}) }));
             },
+            loadSections: (collectionId) => background.getSections({ saveId: id, collectionId }),
             onCancel: () => {
               if (saveId !== undefined) void background.cancelSave(saveId);
               close();

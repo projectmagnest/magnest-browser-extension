@@ -12,6 +12,7 @@ export {
   FakeImageUploader,
   FakePendingSaveStore,
   FakeSavePreferencesStore,
+  FakeSectionsApi,
   testImage,
 } from './saving';
 export { fakeSavingWorld, PAGE_URL, SAVING_ORIGIN } from './saving-world';

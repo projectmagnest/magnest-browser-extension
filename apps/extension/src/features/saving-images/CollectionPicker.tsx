@@ -1,9 +1,10 @@
 import { filterCollections, type CollectionList, type CollectionNameProblem } from '@magnest-ext/core';
 import { ChoiceList, ChoiceListAction, Icon, TextField } from '@magnest-ext/ui';
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { keyOf, type PickerValue } from './picker';
 import styles from './SavePopup.module.css';
+import { SearchField } from './SearchField';
 import { nameProblemText } from './texts';
 
 /**
@@ -60,31 +61,19 @@ export function CollectionPicker({
     onChange(first ? { kind: 'entry', key: keyOf(first) } : undefined);
   };
 
-  const moveWithArrows = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-    event.preventDefault();
-    if (visible.length === 0) return;
-    const index = visible.findIndex((entry) => keyOf(entry) === selectedKey);
-    const step = event.key === 'ArrowDown' ? 1 : -1;
-    const next = index < 0 ? 0 : (index + step + visible.length) % visible.length;
-    const entry = visible[next];
-    if (entry) onChange({ kind: 'entry', key: keyOf(entry) });
-  };
-
   return (
     <div className={styles['picker']} ref={list}>
       {collections.search && (
-        <input
+        <SearchField
           ref={search}
-          className={styles['search']}
-          type="search"
-          aria-label={t('saving.collections.search')}
-          placeholder={t('saving.collections.search')}
+          label={t('saving.collections.search')}
           value={query}
-          onChange={(event) => {
-            typeQuery(event.target.value);
+          onValue={typeQuery}
+          keys={visible.map(keyOf)}
+          selected={selectedKey}
+          onSelect={(key) => {
+            onChange({ kind: 'entry', key });
           }}
-          onKeyDown={moveWithArrows}
         />
       )}
       <ChoiceList
@@ -93,6 +82,10 @@ export function CollectionPicker({
         choices={visible.map((entry) => ({
           id: keyOf(entry),
           label: entry.kind === 'unsorted' ? unsorted : entry.name,
+          // CORE-HID-5: hidden collections keep their place, with the crossed-out eye and "Hidden".
+          ...(entry.kind === 'collection' && entry.hidden
+            ? { tag: { icon: 'eye-off' as const, text: t('saving.collections.hidden') } }
+            : {}),
         }))}
         value={selectedKey}
         onChange={(key) => {

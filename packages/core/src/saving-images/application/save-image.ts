@@ -1,5 +1,7 @@
 import { checkCollectionName, type CollectionName, type CollectionTarget } from '../domain/collections';
 import type { NotSavedReason, PendingSave, SaveChoice, SaveMode, SaveOutcome } from '../domain/save';
+import type { SectionChoice } from '../domain/sections';
+import { BASIC_FEATURES } from '../domain/server-features';
 import type { UploadProblem } from '../ports/server-api';
 import { err, ok, type Result } from '../../shared';
 import { markSignedOut, signedIn, type SavingDeps } from './deps';
@@ -8,6 +10,8 @@ export interface SaveRequest {
   readonly id: string;
   readonly choice: SaveChoice;
   readonly mode: SaveMode;
+  /** The section chosen under the list (CORE-SEC-9); sent only when it belongs to the chosen collection. */
+  readonly section?: SectionChoice;
 }
 
 type Server = { readonly origin: string; readonly token: string };
@@ -35,8 +39,9 @@ export class SaveImage {
       if (!name.ok) return { kind: 'name-problem', problem: name.error };
       target = { kind: 'new', name: name.value };
     }
-    // EXT-IMG-4, 5: a screenshot has no switch and is saved as it is.
-    const mode = view.modeSwitch ? request.mode : 'original';
+    // EXT-IMG-4: without the switch, originals are turned off (a save stored by an older version of the extension:
+    // a screenshot, saved as it is).
+    const mode: SaveMode = view.modeSwitch ? request.mode : view.originalsAllowed === false ? 'compressed' : 'original';
 
     const serverKey = stored.save.serverKey;
     const { lastCollectionId, ...kept } = await this.deps.preferences.load(serverKey);
@@ -46,7 +51,15 @@ export class SaveImage {
       ...(last === undefined ? {} : { lastCollectionId: last }),
       ...(view.modeSwitch ? { mode } : {}),
     });
-    const save: PendingSave = { ...stored.save, sent: { target, mode } };
+    // Never a section of another collection, also when the popup's answers came in another order (EXT-IMG-2).
+    const section =
+      request.section &&
+      (view.features ?? BASIC_FEATURES).sections &&
+      target.kind === 'collection' &&
+      request.section.collectionId === target.id
+        ? { id: request.section.id, name: request.section.name }
+        : undefined;
+    const save: PendingSave = { ...stored.save, sent: { target, mode, ...(section ? { section } : {}) } };
     await this.deps.pending.update(save);
     return this.send(save, stored.bytes, 'hold');
   }
@@ -112,6 +125,7 @@ export class SaveImage {
       {
         mode: save.sent?.mode ?? 'original',
         ...(target.kind === 'collection' ? { collectionId: target.id } : {}),
+        ...(target.kind === 'collection' && save.sent?.section ? { sectionId: save.sent.section.id } : {}),
         duplicates,
         fileName: save.fileName,
         ...(isWebAddress(save.pageUrl) ? { sourceUrl: save.pageUrl } : {}),
@@ -120,17 +134,42 @@ export class SaveImage {
       },
       bytes,
     );
+    // `/items/{id}` is the web app's only address for an item; `in=collection` opens it inside a collection.
     const itemUrl = (itemId: string) => `${server.origin}/items/${encodeURIComponent(itemId)}`;
+    const collectionUrl = (collectionId: string) => `${server.origin}/collections/${encodeURIComponent(collectionId)}`;
+    const sent = save.sent;
     switch (result.kind) {
       case 'saved':
         await this.deps.pending.delete(save.id);
-        return { kind: 'saved', itemUrl: itemUrl(result.itemId), target };
+        return {
+          kind: 'saved',
+          itemUrl: itemUrl(result.itemId),
+          target,
+          ...(sent?.mode === 'original' && result.storedAs === 'compressed' ? { compressedByServer: true } : {}),
+          ...(sent?.section ? { section: sent.section.name } : {}),
+          ...(sent?.sectionGone === undefined ? {} : { sectionGone: sent.sectionGone }),
+          // Hidden as the server listed it when the popup opened; the answer itself does not say (PRD updates).
+          ...(target.kind === 'collection' && target.hidden ? { collectionUrl: collectionUrl(target.id) } : {}),
+        };
       case 'duplicate':
-        return { kind: 'duplicate', itemUrl: itemUrl(result.itemId) };
+        if (result.collectionId === undefined) return { kind: 'duplicate', itemUrl: itemUrl(result.itemId) };
+        return {
+          kind: 'duplicate',
+          itemUrl: `${itemUrl(result.itemId)}?in=collection&collectionId=${encodeURIComponent(result.collectionId)}`,
+          hidden: true,
+        };
       case 'problem':
         if (result.problem === 'token-invalid') {
           await markSignedOut(this.deps.connections, server.token);
           return { kind: 'signed-out' };
+        }
+        if (result.problem === 'section-not-found' && sent?.section) {
+          // EXT-IMG-2: deleted before the image arrived. Nothing was saved and the key was released: the same key
+          // again, into the collection only. Kept in the save, so "Try again" never sends the section again.
+          const { section, ...rest } = sent;
+          const without: PendingSave = { ...save, sent: { ...rest, sectionGone: section.name } };
+          await this.deps.pending.update(without);
+          return this.upload(without, bytes, server, target, duplicates);
         }
         return notSaved(result.problem);
     }
@@ -140,12 +179,15 @@ export class SaveImage {
 const REASONS: Record<Exclude<UploadProblem, 'token-invalid'>, { reason: NotSavedReason; canRetry: boolean }> = {
   'no-answer': { reason: 'no-answer', canRetry: true },
   'in-progress': { reason: 'busy', canRetry: true },
+  updating: { reason: 'updating', canRetry: true },
   failed: { reason: 'failed', canRetry: true },
   'disk-full': { reason: 'disk-full', canRetry: true },
   'too-large': { reason: 'too-large', canRetry: false },
   unsupported: { reason: 'unreadable', canRetry: false },
   unreadable: { reason: 'unreadable', canRetry: false },
   'collection-not-found': { reason: 'collection-gone', canRetry: false },
+  // Only without a section sent, which the server never answers so; counted as a failure.
+  'section-not-found': { reason: 'failed', canRetry: true },
 };
 
 function notSaved(problem: Exclude<UploadProblem, 'token-invalid'>): SaveOutcome {

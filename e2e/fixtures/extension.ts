@@ -81,6 +81,21 @@ export async function connectToStub(page: Page, address: string): Promise<void> 
   await expect(page.getByRole('heading', { name: 'You are connected' })).toBeVisible();
 }
 
+/** Connected to a stub server at `address`, with `url` open and in front in a new tab. */
+export async function connectedTab(
+  context: BrowserContext,
+  extensionId: string,
+  address: string,
+  url: string,
+): Promise<Page> {
+  const settings = await openedPage(context, `chrome-extension://${extensionId}/options.html`);
+  await connectToStub(settings, address);
+  const page = await context.newPage();
+  await page.goto(url);
+  await page.bringToFront();
+  return page;
+}
+
 interface E2EWorker {
   chrome: {
     tabs: {
@@ -98,7 +113,7 @@ interface E2EWorker {
  * browser's menus, so the test calls the menu's handler in the service worker (E2E builds only, ui-testing skill).
  */
 export async function saveFromMenu(page: Page, srcUrl: string): Promise<void> {
-  const worker = page.context().serviceWorkers()[0];
+  const worker = page.context().serviceWorkers().at(-1);
   if (!worker) throw new Error('the service worker is not running');
   await page.bringToFront();
   await worker.evaluate(
@@ -115,7 +130,7 @@ export async function saveFromMenu(page: Page, srcUrl: string): Promise<void> {
 
 /** EXT-IMG-1: how many saves wait for the user's decision (IndexedDB of the extension). */
 export async function pendingSaves(page: Page): Promise<number> {
-  const worker = page.context().serviceWorkers()[0];
+  const worker = page.context().serviceWorkers().at(-1);
   if (!worker) throw new Error('the service worker is not running');
   return worker.evaluate(
     () =>
@@ -136,7 +151,7 @@ export async function pendingSaves(page: Page): Promise<number> {
 
 /** EXT-IMG-5: whether the user allowed reading images from every website (the E2E build has them all). */
 export async function setAllSites(page: Page, allowed: boolean): Promise<void> {
-  const worker = page.context().serviceWorkers()[0];
+  const worker = page.context().serviceWorkers().at(-1);
   await worker?.evaluate((value) => {
     (globalThis as unknown as E2EWorker).magnestE2E.setAllSites(value);
   }, allowed);

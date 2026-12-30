@@ -105,6 +105,7 @@
     "collections": {
       "label": "Collection",
       "unsorted": "Unsorted",
+      "hidden": "Hidden",
       "search": "Search collections",
       "noMatch": "No collection matches",
       "new": "New collection",
@@ -116,12 +117,23 @@
         "taken": "You already have a collection with this name."
       }
     },
+    "sections": {
+      "label": "Section in {{collection}}",
+      "none": "No section",
+      "search": "Search sections",
+      "noMatch": "No section matches",
+      "failed": "The sections of {{collection}} could not be loaded. The image goes into no section.",
+      "retry": "Try again"
+    },
     "mode": {
       "label": "Image quality",
       "original": "Original",
       "compressed": "Compressed",
       "originalHint": "The file exactly as it is.",
-      "compressedHint": "Smaller file, high quality. The original is not kept."
+      "compressedHint": "Smaller file, high quality. The original is not kept.",
+      "compressedUpTo": "Up to {{side}} px on the longest side, {{quality}}% quality. The original is not kept.",
+      "alwaysCompressed": "This server compresses images: up to {{side}} px on the longest side, {{quality}}% quality. The original is not kept.",
+      "optionsMissing": "The server's compression settings could not be loaded. It applies them when the image arrives."
     },
     "cancel": "Cancel",
     "save": "Save",
@@ -138,9 +150,16 @@
     "gone": "This save is no longer open. Right-click the image again.",
     "toast": {
       "saving": "Saving…",
-      "saved": "Saved to {{collection}}",
+      "saved": "Saved to {{place}}",
+      "savedWith": "Saved to {{place}}, {{notes}}",
+      "inSection": "{{collection}} › {{section}}",
+      "hidden": "hidden from the library",
+      "compressed": "compressed by the server",
+      "sectionGone": "{{saved}}. The section “{{section}}” was deleted in the meantime, so the image is in no section.",
       "open": "Open",
+      "openCollection": "Open {{collection}}",
       "duplicate": "This image is already in your library.",
+      "duplicateHidden": "Already saved, in a hidden collection",
       "saveAnyway": "Save anyway",
       "tryAgain": "Try again",
       "signedOut": "Not saved: you are signed out. Sign in again to save.",
@@ -148,6 +167,7 @@
       "notSaved": {
         "no-answer": "Not saved: the server stopped answering. Try again.",
         "busy": "Not saved: the server is still busy with this image. Try again in a moment.",
+        "updating": "Not saved: the server is being updated. Try again in a few minutes.",
         "failed": "Not saved: something went wrong on the server. Try again.",
         "disk-full": "Not saved: the server's disk is full.",
         "unreadable": "Not saved: Magnest cannot read this image.",

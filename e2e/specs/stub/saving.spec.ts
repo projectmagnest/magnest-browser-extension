@@ -1,4 +1,5 @@
 import {
+  connectedTab,
   connectToStub,
   expect,
   openedPage,
@@ -33,13 +34,8 @@ test.afterEach(async () => {
 });
 
 /** Connected to the stub, with the article open in a tab. */
-async function connectedArticle(context: BrowserContext, extensionId: string): Promise<Page> {
-  const settings = await openedPage(context, `chrome-extension://${extensionId}/options.html`);
-  await connectToStub(settings, server.address);
-  const page = await context.newPage();
-  await page.goto(site.articleUrl);
-  await page.bringToFront();
-  return page;
+function connectedArticle(context: BrowserContext, extensionId: string): Promise<Page> {
+  return connectedTab(context, extensionId, server.address, site.articleUrl);
 }
 
 test.describe('EXT-IMG-1: save an image with a right-click', () => {
@@ -197,6 +193,197 @@ test.describe('EXT-IMG-2, 3, 4: collection, keyboard, quality', () => {
   });
 });
 
+test.describe('EXT-IMG-4: size, quality and originals from the server (API 1.2.0 and later)', () => {
+  test.beforeEach(async () => {
+    await server.close();
+    server = await startMagnestStub({ info: { apiVersion: '1.5.0' } });
+    server.collections.push({ id: '00000000-0000-4000-8000-0000000000c2', name: 'Mountains' });
+  });
+
+  test("EXT-IMG-4: the popup names the size and quality from the user's settings", async ({ context, extensionId }) => {
+    server.compression = { maxSide: 1280, quality: 90 };
+    const page = await connectedArticle(context, extensionId);
+
+    await saveFromMenu(page, `${site.origin}/lake.png`);
+    const popup = await savePopup(page);
+
+    await expect(
+      popup.getByText('Up to 1280 px on the longest side, 90% quality. The original is not kept.'),
+    ).toBeVisible();
+  });
+
+  test('EXT-IMG-4: no switch while the admin turned originals off; saved compressed, the last choice kept', async ({
+    context,
+    extensionId,
+  }) => {
+    const page = await connectedArticle(context, extensionId);
+    await saveFromMenu(page, `${site.origin}/lake.png`);
+    let popup = await savePopup(page);
+    await popup.getByText('Original', { exact: true }).click();
+    await popup.getByRole('button', { name: 'Save' }).click();
+    await expect(popup.getByText('Saved to Unsorted')).toBeVisible();
+
+    server.originalsAllowed = false;
+    await saveFromMenu(page, `${site.imageHost}/forest.png`);
+    popup = await savePopup(page, popup);
+    await expect(
+      popup.getByText(
+        'This server compresses images: up to 1024 px on the longest side, 95% quality. The original is not kept.',
+      ),
+    ).toBeVisible();
+    await expect(popup.getByRole('radiogroup', { name: 'Image quality' })).toHaveCount(0);
+    await page.keyboard.press('Enter');
+    await expect(popup.getByText('Saved to Unsorted')).toBeVisible();
+    expect(server.items[1]).toMatchObject({ mode: 'compressed', storedAs: 'compressed' });
+
+    server.originalsAllowed = true;
+    await saveFromMenu(page, `${site.origin}/lake.png`);
+    popup = await savePopup(page, popup);
+    await expect(popup.getByRole('radio', { name: 'Original' })).toBeChecked();
+  });
+
+  test('EXT-IMG-4: originals turned off after the popup opened: the message says the server compressed it', async ({
+    context,
+    extensionId,
+  }) => {
+    const page = await connectedArticle(context, extensionId);
+    await saveFromMenu(page, `${site.origin}/lake.png`);
+    const popup = await savePopup(page);
+    await popup.getByText('Original', { exact: true }).click();
+
+    server.originalsAllowed = false;
+    await popup.getByRole('button', { name: 'Save' }).click();
+
+    await expect(popup.getByText('Saved to Unsorted, compressed by the server')).toBeVisible();
+    expect(server.items[0]).toMatchObject({ mode: 'original', storedAs: 'compressed' });
+  });
+
+  for (const mode of ['Original', 'Compressed'] as const) {
+    test(`EXT-IMG-4, 5: a screenshot saved ${mode.toLowerCase()}`, async ({ context, extensionId }) => {
+      const page = await connectedArticle(context, extensionId);
+      await saveFromMenu(page, `${site.imageHost}/protected.png`);
+      const popup = await savePopup(page);
+      await expect(popup.getByText(/^Screenshot · \d+ × \d+ px$/)).toBeVisible();
+
+      await popup.getByText(mode, { exact: true }).click();
+      await popup.getByRole('button', { name: 'Save' }).click();
+
+      await expect(popup.getByText('Saved to Unsorted')).toBeVisible();
+      expect(server.items[0]).toMatchObject({ screenshot: true, mode: mode.toLowerCase() });
+    });
+  }
+});
+
+test.describe('EXT-IMG-2: hidden collections (API 1.5.0)', () => {
+  const MEMES = { id: '00000000-0000-4000-8000-0000000000c9', name: 'Memes', hidden: true } as const;
+
+  test('EXT-IMG-2: a hidden collection keeps its place, with "Hidden"; also in the search', async ({
+    context,
+    extensionId,
+  }) => {
+    await server.close();
+    server = await startMagnestStub({ info: { apiVersion: '1.5.0' } });
+    server.collections.push(
+      { id: '00000000-0000-4000-8000-0000000000c2', name: 'Mountains' },
+      MEMES,
+      ...Array.from({ length: 300 }, (_, i) => ({
+        id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+        name: `Board ${String(i)}`,
+      })),
+    );
+    const page = await connectedArticle(context, extensionId);
+    await saveFromMenu(page, `${site.origin}/lake.png`);
+    const popup = await savePopup(page);
+
+    const list = popup.getByRole('radiogroup', { name: 'Collection' });
+    await expect(list.getByRole('radio').nth(2)).toHaveAccessibleName('Memes Hidden');
+    await popup.getByRole('searchbox', { name: 'Search collections' }).fill('mem');
+    await expect(list.getByRole('radio', { name: 'Memes Hidden' })).toBeChecked();
+    await page.keyboard.press('Enter');
+
+    await expect(popup.getByText(/^Saved to Memes/)).toBeVisible();
+    expect(server.items[0]?.collectionId).toBe(MEMES.id);
+  });
+
+  test('EXT-IMG-6: saved into a hidden collection: "hidden from the library"; "Open Memes" opens the collection', async ({
+    context,
+    extensionId,
+  }) => {
+    await server.close();
+    server = await startMagnestStub({ info: { apiVersion: '1.5.0' } });
+    server.collections.push(MEMES);
+    const page = await connectedArticle(context, extensionId);
+    await saveFromMenu(page, `${site.origin}/lake.png`);
+    const popup = await savePopup(page);
+    await popup.getByRole('radio', { name: 'Memes Hidden' }).check();
+    await page.keyboard.press('Enter');
+
+    await expect(popup.getByText('Saved to Memes, hidden from the library', { exact: true })).toBeVisible();
+    const opened = context.waitForEvent('page');
+    await popup.getByRole('button', { name: 'Open Memes' }).click();
+    expect((await opened).url()).toBe(`${server.origin}/collections/${MEMES.id}`);
+  });
+
+  test('EXT-IMG-6: a duplicate in a hidden collection says so and opens there; "Save anyway" saves once', async ({
+    context,
+    extensionId,
+  }) => {
+    await server.close();
+    server = await startMagnestStub({ info: { apiVersion: '1.5.0' } });
+    server.collections.push(MEMES, { id: '00000000-0000-4000-8000-0000000000c2', name: 'Mountains' });
+    const page = await connectedArticle(context, extensionId);
+
+    // First saved into the hidden collection, then the same image again.
+    await saveFromMenu(page, `${site.origin}/lake.png`);
+    let popup = await savePopup(page);
+    await popup.getByRole('radio', { name: 'Memes Hidden' }).check();
+    await page.keyboard.press('Enter');
+    await expect(popup.getByText(/^Saved to Memes/)).toBeVisible();
+    await saveFromMenu(page, `${site.origin}/lake.png`);
+    popup = await savePopup(page, popup);
+    await popup.getByRole('radio', { name: 'Mountains' }).check();
+    await page.keyboard.press('Enter');
+
+    await expect(popup.getByText('Already saved, in a hidden collection')).toBeVisible();
+    const hiddenItem = server.items[0]?.id ?? '';
+    const opened = context.waitForEvent('page');
+    await popup.getByRole('button', { name: 'Open' }).click();
+    expect((await opened).url()).toBe(`${server.origin}/items/${hiddenItem}?in=collection&collectionId=${MEMES.id}`);
+    await popup.getByRole('button', { name: 'Save anyway' }).click();
+    await expect(popup.getByText('Saved to Mountains', { exact: true })).toBeVisible();
+    expect(server.items).toHaveLength(2);
+    const keys = server.uploads.slice(1).map((upload) => upload.idempotencyKey);
+    expect(new Set(keys).size).toBe(1);
+  });
+
+  test('EXT-IMG-7: the server being updated: says so; "Try again" saves once it is back', async ({
+    context,
+    extensionId,
+  }) => {
+    const page = await connectedArticle(context, extensionId);
+    await saveFromMenu(page, `${site.origin}/lake.png`);
+    const popup = await savePopup(page);
+    server.updating = true;
+    await page.keyboard.press('Enter');
+
+    await expect(popup.getByText('Not saved: the server is being updated. Try again in a few minutes.')).toBeVisible();
+    server.updating = false;
+    await popup.getByRole('button', { name: 'Try again' }).click();
+    await expect(popup.getByText(/^Saved to/)).toBeVisible();
+    expect(server.items).toHaveLength(1);
+  });
+
+  test('EXT-IMG-2: no "Hidden" label on a server older than API 1.5.0', async ({ context, extensionId }) => {
+    server.collections.push(MEMES);
+    const page = await connectedArticle(context, extensionId);
+    await saveFromMenu(page, `${site.origin}/lake.png`);
+    const popup = await savePopup(page);
+
+    await expect(popup.getByRole('radio', { name: 'Memes', exact: true })).toBeVisible();
+    await expect(popup.getByText('Hidden')).toHaveCount(0);
+  });
+});
+
 test.describe('EXT-IMG-5: a screenshot when the image is blocked', () => {
   test('EXT-IMG-5: a blocked image is saved as a screenshot of the visible image, marked as such', async ({
     context,
@@ -211,11 +398,12 @@ test.describe('EXT-IMG-5: a screenshot when the image is blocked', () => {
       popup.getByText('This website does not hand out the image, so a screenshot will be saved.'),
     ).toBeVisible();
     await expect(popup.getByText(/^Screenshot · \d+ × \d+ px$/)).toBeVisible();
-    await expect(popup.getByRole('radiogroup', { name: 'Image quality' })).toHaveCount(0);
+    // EXT-IMG-4: the screenshot follows the switch (first time: compressed).
+    await expect(popup.getByRole('radio', { name: 'Compressed' })).toBeChecked();
     await popup.getByRole('button', { name: 'Save' }).click();
 
     await expect(popup.getByText('Saved to Unsorted')).toBeVisible();
-    expect(server.items[0]).toMatchObject({ screenshot: true, mode: 'original', fileName: 'screenshot.png' });
+    expect(server.items[0]).toMatchObject({ screenshot: true, mode: 'compressed', fileName: 'screenshot.png' });
     expect(server.items[0]?.bytes.subarray(1, 4).toString('ascii')).toBe('PNG');
   });
 

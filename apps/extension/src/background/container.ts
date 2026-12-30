@@ -16,6 +16,7 @@ import {
   CheckConnection,
   CleanUpPendingSaves,
   KeepSave,
+  ListSections,
   DismissLocalHint,
   FinishConnecting,
   GetConnectionState,
@@ -117,6 +118,8 @@ export function createBackground(deps: BackgroundDeps): Background {
     resolver,
     collections: server,
     limits: server,
+    saveOptions: server,
+    sections: server,
     uploader: server,
     pending: new IndexedDbPendingSaveStore(deps.indexedDB),
     preferences: new BrowserSavePreferencesStore(deps.storage),
@@ -128,6 +131,7 @@ export function createBackground(deps: BackgroundDeps): Background {
   const saveImage = new SaveImage(saving);
   const cancelSave = new CancelSave(saving);
   const getSave = new GetSave(saving);
+  const listSections = new ListSections(saving);
   const cleanUpSaves = new CleanUpPendingSaves(saving);
   const keepSave = new KeepSave(saving);
   const flow = new SavingFlow({
@@ -154,6 +158,7 @@ export function createBackground(deps: BackgroundDeps): Background {
       changeServer: (options) => changeServer.run(options),
       getSave: async (id) => (await getSave.run(id)) ?? null,
       saveImage: (request) => saveImage.run(request),
+      getSections: (request) => listSections.run(request),
       resendSave: ({ id, duplicates }) => saveImage.resend(id, duplicates),
       cancelSave: (id) => flow.cancel(id),
       getOriginal: (id) => flow.getOriginal(id),

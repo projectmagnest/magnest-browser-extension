@@ -7,6 +7,8 @@ import type {
   SaveOutcome,
   SaveRequest,
   SaveView,
+  SectionsAnswer,
+  SectionsRequest,
   SignInWindowResult,
   StartOutcome,
 } from '@magnest-ext/core';
@@ -40,6 +42,8 @@ export interface BackgroundApi {
   readonly getSave: (id: string) => Promise<SaveView | null>;
   /** EXT-IMG-1, 2, 4, 6, 7: "Save" in the popup on the page. */
   readonly saveImage: (request: SaveRequest) => Promise<SaveOutcome>;
+  /** EXT-IMG-2: the sections of the collection chosen in the popup (API 1.5.0); never needed to save. */
+  readonly getSections: (request: SectionsRequest) => Promise<SectionsAnswer>;
   /** EXT-IMG-6, 7: "Save anyway" (`save`) or "Try again" (`hold`). */
   readonly resendSave: (resend: Resend) => Promise<SaveOutcome>;
   /** EXT-IMG-1: "Cancel" or Escape; nothing is saved. */
@@ -89,6 +93,7 @@ export interface ProtocolMap {
   changeServer(options: { readonly confirmed: boolean }): ChangeServerOutcome;
   getSave(id: string): SaveView | null;
   saveImage(request: SaveRequest): SaveOutcome;
+  getSections(request: SectionsRequest): SectionsAnswer;
   resendSave(resend: Resend): SaveOutcome;
   cancelSave(id: string): void;
   getOriginal(id: string): void;

@@ -3,9 +3,16 @@ import { Card } from './Card';
 import { Icon, type IconName } from './Icon';
 import styles from './Toast.module.css';
 
-const ICONS: Record<ToastTone, IconName> = { success: 'check-circle', info: 'info', danger: 'info', busy: 'info' };
+const ICONS: Record<ToastTone, IconName> = {
+  success: 'check-circle',
+  info: 'info',
+  warning: 'info',
+  danger: 'info',
+  busy: 'info',
+};
 
-export type ToastTone = 'success' | 'info' | 'danger' | 'busy';
+/** `warning`: done, but not quite as asked (saved without the chosen section, mockup saved-section-gone.html). */
+export type ToastTone = 'success' | 'info' | 'warning' | 'danger' | 'busy';
 
 /**
  * The short message on the page after saving (mockups "Saved", "Already in the library"): an icon, the text, and its

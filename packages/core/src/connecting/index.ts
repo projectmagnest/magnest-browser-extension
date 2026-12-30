@@ -14,7 +14,7 @@ export { ResolveServer, type AddressResult, type InUse } from './application/res
 export { ChangeServer, SignOut, type ChangeServerOutcome } from './application/sign-out';
 export { StartConnecting, StartSigningInAgain, type StartOutcome } from './application/start-connecting';
 export { RetryRevocations, TokenRevoker } from './application/token-revoker';
-export { isApiSupported, MIN_API_VERSION } from './domain/api-version';
+export { compareVersions, isApiSupported, MIN_API_VERSION } from './domain/api-version';
 export {
   authorizeUrl,
   CLIENT_ID,
