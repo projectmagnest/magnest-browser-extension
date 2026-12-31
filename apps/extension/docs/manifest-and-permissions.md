@@ -19,6 +19,30 @@ permission is not in its allow-list.
 | `options_ui.open_in_tab`    | `true`                                                                   | The settings page is the full-page connect page of the mockups                                                                                                                                                                                      |
 | `default_locale`            | `en`                                                                     | Name and description come from `public/_locales`                                                                                                                                                                                                    |
 
+## Icons
+
+The browser's icon for the extension (toolbar button, right-click menu entry, extensions page and menu) is the
+Magnest mark in its own violet `#5234C4`, on a transparent background, without a tile
+([ui-kit.md, Logo](https://github.com/projectmagnest/magnest-prd/blob/main/design/ui-kit.md#logo)).
+
+- Source: `assets/icon.svg`, the path copied unchanged from the PRD's `design/logo/magnest-logo.svg` (the page logo
+  in `packages/ui` holds the same path; `src/app/icons.test.ts` checks both are equal). The PRD's viewBox already
+  fits the mark (it covers 276 × 286 of 290 × 290), so the mark fills the icon at every size, also 16 and 32 px.
+- **The bird is white, not see-through.** In the PRD file the magpie is cut out of the hexagon, so a dark toolbar
+  or menu (dark mode, dark themes) shows through it: the bird disappears and the violet has only about 1.4–1.9:1
+  contrast there. `icon.svg` fills the cut-out white (a white layer clipped to the mark's outer outline, under the
+  violet path). On a light toolbar this looks exactly like the PRD file; on a dark one the white bird keeps the icon
+  recognisable even at 16 px. It needs no code and no permission and works in every place the browser shows the
+  icon, also with custom colour themes. Chosen over switching icons by theme (`action.setIcon` after a
+  `matchMedia` check, which needs the `offscreen` permission and changes only the toolbar button) and over a white
+  keyline (makes the mark smaller at 16 px).
+- PNGs: `public/icon/16.png`, `32.png`, `48.png`, `128.png`, made only by `tooling/scripts/make-icons.sh`
+  (rsvg-convert) and committed. WXT finds them and writes `icons` into the manifest; the action has no icon of its
+  own, so the browser uses these. `contextMenus` items set no icon: the browser shows the extension's icon there.
+  `pnpm check:extension` checks that the built packages carry exactly these four files.
+- After changing the icon, reload the extension on the browser's extensions page; Chrome and Edge may keep the old
+  toolbar icon until the extension is reloaded (or the browser restarted).
+
 ## Planned, already in the allow-list
 
 | Permission | For                                                    |

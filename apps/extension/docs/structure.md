@@ -5,7 +5,7 @@
 ```
 apps/extension
 ├── wxt.config.ts          manifest (per mode), modules, srcDir
-├── assets/icon.svg        source of the toolbar icons (tooling/scripts/make-icons.sh → public/icon/*.png)
+├── assets/icon.svg        source of the browser icons (tooling/scripts/make-icons.sh → public/icon/*.png)
 ├── public/_locales/en/    texts the browser shows itself (name, description)
 └── src
     ├── entrypoints/       WXT entrypoints, thin: they only mount a page or start the background

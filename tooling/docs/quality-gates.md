@@ -34,6 +34,9 @@ packages report only. Raise thresholds when the code allows, never lower them. H
 - No `host_permissions`, no declared `content_scripts`, no `content_security_policy`, no `externally_connectable`.
 - No remote code: no script loaded from `http(s)`, no remote `import()` / `importScripts`, no `eval(`, and no
   `magnestE2E` (the test hook exists only in the E2E build).
+- Icons: `icons` is exactly 16, 32, 48 and 128 px (`icon/<size>.png`), each file has that pixel size and is the
+  same as `apps/extension/public/icon/<size>.png`, and `icon/` holds nothing else: no old or missing icon ships
+  ([icons](../../apps/extension/docs/manifest-and-permissions.md#icons)).
 - Size budget: package ≤ 1.5 MB, JavaScript ≤ 450 kB (now about 720 kB and 419 kB).
 
 Why: [manifest and permissions](../../apps/extension/docs/manifest-and-permissions.md).
