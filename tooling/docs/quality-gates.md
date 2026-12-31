@@ -37,6 +37,6 @@ packages report only. Raise thresholds when the code allows, never lower them. H
 - Icons: `icons` is exactly 16, 32, 48 and 128 px (`icon/<size>.png`), each file has that pixel size and is the
   same as `apps/extension/public/icon/<size>.png`, and `icon/` holds nothing else: no old or missing icon ships
   ([icons](../../apps/extension/docs/manifest-and-permissions.md#icons)).
-- Size budget: package ≤ 1.5 MB, JavaScript ≤ 450 kB (now about 720 kB and 419 kB).
+- Size budget: package ≤ 1.5 MB, JavaScript ≤ 450 kB (now about 733 kB and 429 kB).
 
 Why: [manifest and permissions](../../apps/extension/docs/manifest-and-permissions.md).
