@@ -1,26 +1,32 @@
 import styles from './Logo.module.css';
+import { MAGNEST_MARK_PATH, MAGNEST_MARK_VIEWBOX, MAGNEST_MARK_WHITE } from './magnest-mark';
 
 interface LogoProps {
   /** The product name next to the mark; comes from the app's texts. */
   name: string;
-  /** `small` for the toolbar popup header (18px name). */
+  /** `medium`: 28px mark, 20px name (page headers). `small`: 24px mark, 18px name (toolbar popup header). */
   size?: 'medium' | 'small';
 }
 
-/** Temporary logo from the UI kit: a simple mark and the name in Space Grotesk 600. */
+const MARK_SIZE = { medium: 28, small: 24 } as const;
+
+/**
+ * The Magnest logo from the UI kit: the white mark on its own (no tile or frame) and the name in Space Grotesk 600.
+ * The mark is decorative: screen readers read only the name.
+ */
 export function Logo({ name, size = 'medium' }: LogoProps) {
+  const markSize = MARK_SIZE[size];
   return (
     <div className={[styles['logo'], size === 'small' ? styles['small'] : undefined].filter(Boolean).join(' ')}>
-      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" style={{ flex: 'none' }}>
-        <rect x="1" y="1" width="26" height="26" rx="8" fill="var(--surface)" stroke="var(--primary)" strokeWidth="2" />
-        <path
-          d="M8 19V9l6 6 6-6v10"
-          fill="none"
-          stroke="var(--text)"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+      <svg
+        className={styles['mark']}
+        width={markSize}
+        height={markSize}
+        viewBox={MAGNEST_MARK_VIEWBOX}
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path fill={MAGNEST_MARK_WHITE} d={MAGNEST_MARK_PATH} />
       </svg>
       <span className={styles['name']}>{name}</span>
     </div>

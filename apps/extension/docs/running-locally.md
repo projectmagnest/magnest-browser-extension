@@ -38,6 +38,8 @@ By hand:
 3. After a rebuild, press the reload button on the extension's card, and reopen open extension pages.
    Never "Remove" it: that deletes the stored connection. Keep the same folder: the extension's id, and with it the
    stored connection and the granted address permissions, depends on it.
+4. After the icons changed ([icons](manifest-and-permissions.md#icons)), the reload in step 3 is enough for the
+   extensions page and the right-click menu; if the toolbar button still shows the old icon, restart the browser.
 
 The settings page opens after the installation. A local magnest-core (`./gradlew :app:localDbUp :app:bootRun
 -Pmagnest.profiles=local` in magnest-core) answers at `localhost:8080`.

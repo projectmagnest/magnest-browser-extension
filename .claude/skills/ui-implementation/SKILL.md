@@ -30,7 +30,9 @@ read their HTML); UI kit: PRD `design/ui-kit.md`.
 ## Look
 
 - Only token variables (`var(--primary)`, `var(--space-4)`, `var(--type-body-sm-size)`); no hex values. A mockup
-  colour without a token: nearest token, noted in the module docs.
+  colour without a token: nearest token, noted in the module docs. The one exception is the logo's own white
+  (`magnest-mark.ts`). The Magnest mark is the `Logo` component (path only in `magnest-mark.ts`, from the PRD's
+  logo files, never redrawn); the browser icon is `apps/extension/assets/icon.svg` → `make-icons.sh`.
 - CSS Modules, class names through `styles['name']`. Base styles are scoped to `.mn-root`.
 - Popup width 380 px, as in the toolbar mockups. Full pages use `PanelPage` (520 px card).
 - In-page UI: the extension page `save-popup.html` in a frame that the runtime content script `save-frame` places
