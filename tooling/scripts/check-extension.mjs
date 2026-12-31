@@ -15,6 +15,10 @@ const ALLOWED_OPTIONAL_PERMISSIONS = new Set([]);
 const ALLOWED_OPTIONAL_HOSTS = new Set(['http://*/*', 'https://*/*']);
 // The only page web pages may load: the save popup's frame (apps/extension/docs/in-page-ui.md), through a URL that changes per session.
 const ALLOWED_WEB_ACCESSIBLE = { resources: ['save-popup.html'], matches: ['http://*/*', 'https://*/*'] };
+// Browser icons (apps/extension/docs/manifest-and-permissions.md#icons): made by tooling/scripts/make-icons.sh into
+// public/icon; the package must carry exactly these four, unchanged, so no old or missing icon ships.
+const ICON_SIZES = [16, 32, 48, 128];
+const ICON_SOURCE = join(root, 'apps/extension/public/icon');
 const BUDGET_TOTAL_BYTES = 1_500_000;
 const BUDGET_JS_BYTES = 450_000;
 
@@ -73,6 +77,24 @@ for (const target of targets) {
   }
   if (manifest.content_security_policy) fail('do not relax the default content security policy');
   if (manifest.externally_connectable) fail('externally_connectable is not allowed');
+
+  const icons = manifest.icons ?? {};
+  if (Object.keys(icons).join() !== ICON_SIZES.join()) fail(`icons must be ${ICON_SIZES.join(', ')} px`);
+  for (const size of ICON_SIZES) {
+    const file = join(dir, icons[size] ?? '');
+    if (icons[size] !== `icon/${size}.png` || !existsSync(file)) {
+      fail(`icon ${size} px missing (expected icon/${size}.png)`);
+      continue;
+    }
+    const png = readFileSync(file);
+    if (png.readUInt32BE(16) !== size || png.readUInt32BE(20) !== size)
+      fail(`icon/${size}.png is not ${size} x ${size}`);
+    if (!png.equals(readFileSync(join(ICON_SOURCE, `${size}.png`)))) fail(`icon/${size}.png differs from public/icon`);
+  }
+  const extraIcons = existsSync(join(dir, 'icon'))
+    ? readdirSync(join(dir, 'icon')).filter((name) => !ICON_SIZES.some((size) => name === `${size}.png`))
+    : [];
+  if (extraIcons.length > 0) fail(`unexpected files in icon/: ${extraIcons.join(', ')}`);
 
   let total = 0;
   let js = 0;
