@@ -4,6 +4,7 @@ export { ChoiceList, ChoiceListAction, type Choice } from './components/ChoiceLi
 export { Icon, type IconName } from './components/Icon';
 export { IconButton } from './components/IconButton';
 export { Logo } from './components/Logo';
+export { MAGNEST_MARK_PATH, MAGNEST_MARK_VIEWBOX } from './components/magnest-mark';
 export { Notice } from './components/Notice';
 export { PanelPage } from './components/Panel';
 export { SegmentedSwitch } from './components/SegmentedSwitch';
